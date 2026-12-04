@@ -39,10 +39,20 @@ export class TcpLink implements ClockLink {
 
   static async connect(connector: Connector, host: string, token: string, port = NETWORK_PORT, connectMs = 6000): Promise<TcpLink> {
     let socket: RawSocket;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The native connect timeout is not honoured everywhere (iOS), so enforce one here too.
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`no answer after ${Math.round(connectMs / 1000)} s (is the clock on this Wi-Fi? on iPhone, is Local Network allowed for UhrRing?)`)),
+        connectMs + 1000,
+      );
+    });
     try {
-      socket = await connector(host, port, connectMs);
+      socket = await Promise.race([connector(host, port, connectMs), expired]);
     } catch (e) {
       throw new LinkError(`cannot reach ${host}: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      clearTimeout(timer);
     }
     const link = new TcpLink(socket);
     try {

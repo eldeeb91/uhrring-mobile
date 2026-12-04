@@ -69,6 +69,11 @@ describe("TcpLink and Watch against a clock on a real socket", () => {
     clock = await new FakeNetworkClock().start(); // for afterEach
   });
 
+  it("gives up when the connector never answers", async () => {
+    const hangs: Connector = () => new Promise(() => {});
+    await expect(TcpLink.connect(hangs, "10.0.0.9", clock.token, 8265, 50)).rejects.toThrow(/cannot reach 10.0.0.9: no answer/);
+  });
+
   it("reports a closed connection but not a quiet one", async () => {
     const link = await connect();
     expect(await link.readLine(100)).toBeNull();
