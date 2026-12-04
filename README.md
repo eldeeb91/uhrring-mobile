@@ -11,11 +11,14 @@ The clock side is in the `uhrring-firmware` repository, the PC app and the proto
   `react-native-ble-plx`: scan, pair, `auth <token>`, same lines). `watch.ts`: the commands as methods, including the
   firmware push (`pushFirmware`).
 - `src/clock/session.ts`: keeps one connection alive (polls, reconnects, never retries a refused token, applies changes, sets
-  the time of a clock without NTP when it is off). No UI code, so it is tested without a phone.
-- Screens (Expo Router tabs in `src/app/`): **Home** (status), **Clock** (dimming, brightness, time zone, set the time),
-  **Screens** (the e-paper catalog), **More** (**Colours**, **Weather**, **Trains**, **Office**, **Firmware**) and **Connect**
-  (Wi-Fi address or Bluetooth search, and the token). All screens start with the app, so weather (every 30 minutes) and the train
-  board (every 2 minutes) are pushed by themselves while the app is open and connected.
+  the time of a clock without NTP when it is off, connects afresh when the app comes back to the front). `src/clock/hub.ts`
+  keeps one session per clock, all connected at the same time; `src/clocks.ts` is the list of clocks (names, how to reach each
+  one, which is selected), kept in the phone's secure storage. No UI code in any of them, so they are tested without a phone.
+- Screens (Expo Router tabs in `src/app/`): **Clocks** (the list with each clock's status and way of connecting; Add and Edit
+  open the Connect screen), then, for the selected clock: **Status**, **Clock** (dimming, brightness, time zone, set the time),
+  **Screens** (the e-paper catalog), **More** (**Colours**, **Weather**, **Trains**, **Office**, **Firmware**). All screens start
+  with the app. Weather (every 30 minutes) and the train board (every 2 minutes) are pushed by themselves, to every connected
+  clock (`src/auto/`), with the city and station kept per clock.
 - `src/trains/` (ÖBB HAFAS and Transitous MOTIS), `src/weather/` (Open-Meteo), `src/themes.ts`, `src/office.ts`,
   `src/clock/firmware.ts` + `sha256.ts`: ports of the PC app's logic, tested with mocked network.
 - Tests (`npm test`) run the protocol, both links, the session, the ports and the firmware push against a fake clock (a real
