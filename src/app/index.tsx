@@ -1,32 +1,80 @@
 import Constants from "expo-constants";
-import { Card, NotConnected, Note, Page, Row, Title, colors } from "../ui";
-import { useClock } from "../clock-context";
+import { router } from "expo-router";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Button, Card, Note, Page, Title, colors } from "../ui";
+import { useClocks } from "../clock-context";
+import { describeVia } from "../clocks";
+import { SessionState } from "../clock/session";
 
-const percent = (fraction: unknown): string => (typeof fraction === "number" ? `${Math.round(fraction * 100)}%` : "-");
+/** How a clock is doing, in words and a colour. */
+export function statusOf(state: SessionState | undefined): { text: string; color: string } {
+  switch (state?.phase) {
+    case "connected":
+      return { text: "Connected", color: colors.ok };
+    case "connecting":
+      return { text: "Connecting...", color: "#b26a00" };
+    case "error":
+      return { text: state.refused ? "Token refused" : "Disconnected", color: colors.error };
+    default:
+      return { text: "Not connected", color: colors.muted };
+  }
+}
 
-export default function Home() {
-  const { state } = useClock();
-  const { status, info } = state;
-  const wifi = status?.wifi;
+export default function Clocks() {
+  const clocks = useClocks();
+
+  const open = (id: string) => {
+    clocks.select(id);
+    router.push("/status");
+  };
+  const edit = (id: string | "new") => {
+    clocks.edit(id);
+    router.push("/connect");
+  };
+
   return (
     <Page>
-      <Title>UhrRing</Title>
-      <NotConnected />
-      {status && (
-        <Card>
-          <Row label="Time" value={`${status.time} (${status.time_source ?? "not set"})`} />
-          <Row label="Wi-Fi" value={wifi?.connected ? `${wifi.ssid} (${wifi.rssi} dBm)` : "not connected"} />
-          <Row label="Address" value={wifi?.ip ?? "-"} />
-          <Row label="Internet" value={wifi?.internet ? "yes" : "no"} />
-          <Row label="LED brightness" value={percent(status.brightness)} />
-          <Row label="Room temperature" value={typeof status.temperature === "number" ? `${status.temperature.toFixed(1)} °C` : "-"} />
-          {info && <Row label="Firmware" value={`${info.fw}${status.build ? ` (build ${status.build})` : ""}${info.display ? `, ${info.display}` : ""}`} />}
-        </Card>
-      )}
+      <Title>Clocks</Title>
+      {clocks.ready && clocks.entries.length === 0 && <Note>No clock yet. Add one: over Wi-Fi (its address) or over Bluetooth (close to it).</Note>}
+      {clocks.entries.map((entry) => {
+        const state = clocks.states[entry.id];
+        const { text, color } = statusOf(state);
+        const selected = clocks.selectedId === entry.id;
+        return (
+          <Pressable key={entry.id} onPress={() => open(entry.id)}>
+            <Card selected={selected}>
+              <View style={styles.line}>
+                <View style={[styles.dot, { backgroundColor: color }]} />
+                <Text style={styles.name}>{entry.name}</Text>
+              </View>
+              <Text style={{ color }}>{text}</Text>
+              <Text style={{ color: colors.muted }}>{describeVia(entry.config)}</Text>
+              {state?.phase === "connected" && state.info && (
+                <Text style={{ color: colors.muted }}>
+                  Firmware {state.info.fw}
+                  {state.status?.build ? ` (build ${state.status.build})` : ""}, {state.status?.time ?? ""}
+                </Text>
+              )}
+              {state?.phase === "error" && state.error && <Text style={{ color: colors.muted, fontSize: 12 }}>{state.error}</Text>}
+              <View style={styles.line}>
+                <Button title="Open" onPress={() => open(entry.id)} />
+                <Button title="Edit" kind="plain" onPress={() => edit(entry.id)} />
+              </View>
+            </Card>
+          </Pressable>
+        );
+      })}
+      <Button title="Add a clock" onPress={() => edit("new")} />
       <Note>
-        The clock serves one network connection at a time and the newest wins: while this app is connected, Home Assistant and the PC app
-        are pushed out. App version {Constants.expoConfig?.version ?? "?"}.
+        Version {Constants.expoConfig?.version ?? "?"}. All clocks stay connected while the app is open. A clock serves one network
+        connection at a time and the newest wins, so Home Assistant and the PC app are pushed out of a clock this app is connected to.
       </Note>
     </Page>
   );
 }
+
+const styles = StyleSheet.create({
+  line: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  name: { fontSize: 18, fontWeight: "600", color: colors.text, flexShrink: 1 },
+});

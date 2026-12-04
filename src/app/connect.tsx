@@ -1,16 +1,20 @@
+import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, StyleSheet, View } from "react-native";
-import { ClockConfig, checkBleConfig, checkConfig } from "../clock/config";
+import { Alert, Pressable, Text, TextInput, StyleSheet, View } from "react-native";
+import { checkBleConfig, checkConfig } from "../clock/config";
 import { FoundClock, scanClocks } from "../clock/ble-native";
 import { messageOf } from "../clock/session";
+import { checkName, defaultName } from "../clocks";
 import { Button, Card, Note, Page, Title, colors } from "../ui";
-import { useClock } from "../clock-context";
-import { loadConfig } from "../storage";
+import { useClocks } from "../clock-context";
 
 type Via = "wifi" | "ble";
 
+/** Adds a clock or changes one (the Clocks tab opens it with Add or Edit). */
 export default function Connect() {
-  const { state, connect } = useClock();
+  const clocks = useClocks();
+  const existing = clocks.entries.find((c) => c.id === clocks.editing) ?? null;
+  const [name, setName] = useState("");
   const [via, setVia] = useState<Via>("wifi");
   const [host, setHost] = useState("");
   const [token, setToken] = useState("");
@@ -20,40 +24,65 @@ export default function Connect() {
   const [scanning, setScanning] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
+  // The form follows what is being edited (the screen stays mounted: it is not recreated for each clock).
   useEffect(() => {
-    loadConfig().then((c) => {
-      if (!c) return;
-      setToken(c.token);
-      setHost(c.host);
-      if (c.deviceId) setDevice({ id: c.deviceId, name: c.deviceName || "UhrRing" });
-      setVia(c.via === "ble" ? "ble" : "wifi");
-    });
-  }, []);
+    const c = existing?.config;
+    setName(existing?.name ?? "");
+    setVia(c?.via === "ble" ? "ble" : "wifi");
+    setHost(c?.host ?? "");
+    setToken(c?.token ?? "");
+    setDevice(c?.deviceId ? { id: c.deviceId, name: c.deviceName || "UhrRing" } : null);
+    setFound([]);
+    setProblem(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clocks.editing, existing?.id]);
 
-  /** Both ways are remembered: the connection in use, and what was typed or picked for the other. */
-  const remembered = (config: ClockConfig): ClockConfig => ({
-    ...config,
-    host: config.host || host.trim(),
-    deviceId: config.deviceId ?? device?.id,
-    deviceName: config.deviceName ?? device?.name,
-  });
+  const done = () => {
+    clocks.edit(null);
+    router.navigate("/");
+  };
 
-  const save = async () => {
+  const save = () => {
     try {
       setProblem(null);
-      await connect(remembered(via === "ble" ? checkBleConfig(device?.id ?? "", device?.name ?? "", token) : checkConfig(host, token)));
+      // Both ways are remembered, so switching between them does not lose what was typed or picked for the other.
+      const config = {
+        ...(via === "ble" ? checkBleConfig(device?.id ?? "", device?.name ?? "", token) : checkConfig(host, token)),
+      };
+      config.host = config.host || host.trim();
+      config.deviceId = config.deviceId ?? device?.id;
+      config.deviceName = config.deviceName ?? device?.name;
+      const others = clocks.entries.filter((c) => c.id !== existing?.id).map((c) => c.name);
+      const chosen = name.trim() ? checkName(name, others) : defaultName(config, others);
+      clocks.save({ id: existing?.id, name: chosen, config });
+      done();
     } catch (e) {
       setProblem(messageOf(e));
     }
+  };
+
+  const remove = () => {
+    if (!existing) return;
+    Alert.alert(`Remove "${existing.name}"?`, "The clock itself is not changed. You can add it again later.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => {
+          clocks.remove(existing.id);
+          done();
+        },
+      },
+    ]);
   };
 
   const search = async () => {
     setProblem(null);
     setScanning(true);
     try {
-      const clocks = await scanClocks();
-      setFound(clocks);
-      if (clocks.length === 0) setProblem("No clock found. Is it powered, within a few metres, and not held by another phone or PC over Bluetooth?");
+      const list = await scanClocks();
+      setFound(list);
+      if (list.length === 0) setProblem("No clock found. Is it powered, within a few metres, and not held by another phone or PC over Bluetooth?");
     } catch (e) {
       setProblem(messageOf(e));
     } finally {
@@ -63,7 +92,10 @@ export default function Connect() {
 
   return (
     <Page>
-      <Title>Connect</Title>
+      <Title back="clocks">{existing ? "Edit clock" : "Add a clock"}</Title>
+      <Card>
+        <TextInput style={styles.input} placeholder="Name (optional), e.g. Office" value={name} onChangeText={setName} maxLength={40} />
+      </Card>
       <View style={{ flexDirection: "row", gap: 8 }}>
         <View style={{ flex: 1 }}>
           <Button title="Wi-Fi" kind={via === "wifi" ? "chosen" : "plain"} onPress={() => setVia("wifi")} />
@@ -75,10 +107,11 @@ export default function Connect() {
       {via === "wifi" ? (
         <Note>
           The clock's address is shown in the PC app's Status tab (and in your router). The phone must be on the same Wi-Fi as the clock.
+          Several clocks over Wi-Fi work at the same time.
         </Note>
       ) : (
         <Note>
-          Works without Wi-Fi, close to the clock. The first time, the phone may ask to pair with the clock: accept. The clock serves one
+          Works without Wi-Fi, close to the clock. The first time, the phone may ask to pair with the clock: accept. A clock serves one
           Bluetooth client at a time, so disconnect the PC app's Bluetooth first.
         </Note>
       )}
@@ -102,11 +135,9 @@ export default function Connect() {
         <TextInput style={styles.input} placeholder="Token, e.g. 0123-4567-89ab" autoCapitalize="none" autoCorrect={false} secureTextEntry={!showToken} value={token} onChangeText={setToken} />
         <Button title={showToken ? "Hide token" : "Show token"} kind="plain" onPress={() => setShowToken(!showToken)} />
         {problem && <Text style={{ color: colors.error }}>{problem}</Text>}
-        <Button title="Save and connect" onPress={save} />
+        <Button title={existing ? "Save and reconnect" : "Add and connect"} onPress={save} />
+        {existing && <Button title="Remove this clock" kind="plain" onPress={remove} />}
       </Card>
-      <Text style={state.phase === "error" ? { color: colors.error } : { color: colors.muted }}>
-        {state.phase === "connected" ? "Connected." : state.phase === "connecting" ? "Connecting..." : state.error ?? "Not connected."}
-      </Text>
       <Note>The token is in the PC app's Home Assistant tab, or over USB with `python -m uhrring token`. It is kept in the phone's secure storage.</Note>
     </Page>
   );

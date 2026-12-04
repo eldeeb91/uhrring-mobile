@@ -16,17 +16,20 @@ export function Page({ children }: { children: ReactNode }) {
 
 const MORE_SCREENS = ["Colours", "Weather", "Trains", "Office", "Firmware"];
 
-/** The title of a screen; on a screen of the More list, with a way back to the list. */
-export const Title = ({ children }: { children: ReactNode }) => (
-  <>
-    {typeof children === "string" && MORE_SCREENS.includes(children) && (
-      <Link href="/more" style={styles.back}>
-        ‹ More
-      </Link>
-    )}
-    <Text style={styles.title}>{children}</Text>
-  </>
-);
+/** The title of a screen; on a screen of the More list (or with `back`), with a way back. */
+export const Title = ({ children, back }: { children: ReactNode; back?: "more" | "clocks" }) => {
+  const to = back ?? (typeof children === "string" && MORE_SCREENS.includes(children) ? "more" : null);
+  return (
+    <>
+      {to && (
+        <Link href={to === "more" ? "/more" : "/"} style={styles.back}>
+          {to === "more" ? "‹ More" : "‹ Clocks"}
+        </Link>
+      )}
+      <Text style={styles.title}>{children}</Text>
+    </>
+  );
+};
 export const Note = ({ children }: { children: ReactNode }) => <Text style={styles.note}>{children}</Text>;
 
 export function Card({ children, selected = false }: { children: ReactNode; selected?: boolean }) {
@@ -63,7 +66,7 @@ export function NotConnected() {
     <Card>
       {state.phase === "connecting" && <ActivityIndicator />}
       <Text style={state.phase === "error" ? styles.error : styles.noteText}>
-        {state.phase === "unconfigured" ? "Not set up yet: enter the clock's address and token in the Connect tab." : state.error ?? "Connecting..."}
+        {state.phase === "unconfigured" ? "No clock chosen: pick one in the Clocks tab (or add one there)." : state.error ?? "Connecting..."}
       </Text>
     </Card>
   );

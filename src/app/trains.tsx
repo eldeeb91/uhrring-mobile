@@ -1,101 +1,92 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Switch, Text, TextInput, View, Pressable } from "react-native";
-import { BoardResult, MODES, MODE_NAMES, Mode, PROVIDER_LABELS, ProviderName, Station, Timetable } from "../trains";
+import { useEffect, useState } from "react";
+import { Pressable, Switch, Text, TextInput, View } from "react-native";
+import { BoardPrefs, DEFAULT_BOARD_PREFS, defaultTimetable, normaliseBoardPrefs, pushBoard } from "../auto/board-auto";
+import { publish } from "../auto/prefs-bus";
+import { useAutoStatus } from "../auto/use-auto-status";
+import { BoardResult, MODES, MODE_NAMES, Mode, PROVIDER_LABELS, ProviderName, Station } from "../trains";
 import { Button, Card, NotConnected, Note, Page, Title, colors, useAction } from "../ui";
 import { loadBoardPrefs, saveBoardPrefs } from "../storage";
 import { useClock } from "../clock-context";
 
-const PUSH_EVERY_MS = 120_000; // the clock drops a board that is 20 minutes old
-
-interface Prefs {
-  on: boolean;
-  station: Station | null;
-  source: ProviderName;
-  modes: Mode[];
-  routes: string;
-  walk: number;
-}
-
-const DEFAULTS: Prefs = { on: false, station: null, source: "oebb", modes: ["rail"], routes: "", walk: 0 };
-
 const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 
 export default function Trains() {
-  const { state, session } = useClock();
+  const { id } = useClock();
+  if (!id) {
+    return (
+      <Page>
+        <Title>Trains</Title>
+        <Note>Choose a clock first (Clocks tab).</Note>
+      </Page>
+    );
+  }
+  return <TrainsOf key={id} id={id} />; // a new clock starts the screen afresh: its own preferences, its own departures
+}
+
+function TrainsOf({ id }: { id: string }) {
+  const { state, session, entry } = useClock();
   const { run, busy, view } = useAction();
-  const timetable = useMemo(() => new Timetable(), []);
-  const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
+  const timetable = defaultTimetable();
+  const [prefs, setPrefs] = useState<BoardPrefs>(DEFAULT_BOARD_PREFS);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
   const [routesDraft, setRoutesDraft] = useState("");
   const [found, setFound] = useState<Station[]>([]);
   const [result, setResult] = useState<BoardResult | null>(null);
   const [updated, setUpdated] = useState<Date | null>(null);
-  const shown = useRef(false); // this app put a board on the clock that is still there
+  const auto = useAutoStatus("board", id);
   const connected = state.phase === "connected";
   const { on, station, source, modes, routes, walk } = prefs;
 
   useEffect(() => {
-    loadBoardPrefs<Prefs>().then((saved) => {
-      if (saved) {
-        const merged = { ...DEFAULTS, ...saved };
-        setPrefs(merged);
-        setRoutesDraft(merged.routes);
-        setQuery(merged.station?.name ?? "");
-      }
+    let alive = true;
+    loadBoardPrefs(id).then((saved) => {
+      if (!alive) return;
+      const merged = normaliseBoardPrefs(saved);
+      setPrefs(merged);
+      setRoutesDraft(merged.routes);
+      setQuery(merged.station?.name ?? "");
       setLoaded(true);
     });
-  }, []);
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
-  const change = (patch: Partial<Prefs>) => {
+  const change = (patch: Partial<BoardPrefs>) => {
     const next = { ...prefs, ...patch };
     setPrefs(next);
-    if (loaded) saveBoardPrefs(next).catch(() => undefined);
+    if (loaded) saveBoardPrefs(id, next).catch(() => undefined);
   };
 
-  /** Reads the timetable and, when `push`, gives the clock the board (or takes it off when there is no train to show). */
-  const refresh = async (push: boolean): Promise<string> => {
+  /** Reads the timetable for the list below (nothing goes to the clock). */
+  const refresh = async (): Promise<string> => {
     if (!station) return "";
-    const board = await timetable.board({ station, modes, routes, walkMinutes: walk });
-    setResult(board);
+    setResult(await timetable.board({ station, modes, routes, walkMinutes: walk }));
     setUpdated(new Date());
-    if (!push) return "";
-    if (board.rows.length) {
-      await session.use((w) => w.pushBoard(board.rows, station.name));
-      shown.current = true;
-      return `The board with ${board.rows.length} train${board.rows.length === 1 ? "" : "s"} is on the clock.`;
-    }
-    if (shown.current) {
-      await session.use((w) => w.clearBoard());
-      shown.current = false;
-    }
-    return "No train to show: the board is off the clock.";
+    return "";
   };
-  const latest = useRef(refresh);
-  latest.current = refresh;
 
-  const pushing = on && connected;
   useEffect(() => {
-    if (!loaded || !station) return;
-    const tick = () => void run(() => latest.current(pushing));
-    tick();
-    if (!pushing) return;
-    const id = setInterval(tick, PUSH_EVERY_MS);
-    return () => clearInterval(id);
+    if (loaded && station) void run(refresh);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loaded, pushing, station?.id, modes.join(), routes, walk]);
+  }, [loaded, station?.id, modes.join(), routes, walk]);
+
+  const pushNow = () =>
+    run(async () => {
+      const pushed = await pushBoard(session, prefs, timetable, true);
+      setResult(pushed.board);
+      setUpdated(new Date());
+      publish("board", id, { type: "pushed", shown: pushed.shown });
+      return pushed.message;
+    });
 
   const clearBoard = () =>
     run(async () => {
       await session.use((w) => w.clearBoard());
-      shown.current = false;
+      publish("board", id, { type: "cleared" });
       return "The board is off the clock.";
     });
-
-  const switchBoard = (value: boolean) => {
-    change({ on: value });
-    if (!value && connected && shown.current) void clearBoard();
-  };
 
   const search = () =>
     run(async () => {
@@ -116,7 +107,9 @@ export default function Trains() {
   return (
     <Page>
       <Title>Trains</Title>
-      <Note>The next departures of a station, on the clock's e-paper. The app reads the timetable and pushes the board every 2 minutes while it is open and the clock is connected.</Note>
+      <Note>
+        For the clock: {entry?.name ?? id}. The next departures of a station, on the clock's e-paper. The app reads the timetable and pushes the board every 2 minutes while it is open and the clock is connected, whichever screen is open.
+      </Note>
 
       <Card>
         <Text style={{ fontWeight: "600" }}>Station</Text>
@@ -195,17 +188,22 @@ export default function Trains() {
             </Text>
           ))}
           {result && result.departures.length > 0 && !result.live && <Note>Timetable times: this source has no live delays here.</Note>}
-          <Button title="Refresh" kind="plain" disabled={busy} onPress={() => run(() => refresh(false))} />
+          <Button title="Refresh" kind="plain" disabled={busy} onPress={() => run(refresh)} />
         </Card>
       )}
 
       <Card>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
           <Text style={{ flex: 1 }}>Show the board on the clock{!station ? " (choose a station first)" : ""}</Text>
-          <Switch value={on} disabled={!station} onValueChange={switchBoard} />
+          <Switch value={on} disabled={!station} onValueChange={(value) => change({ on: value })} />
         </View>
+        {auto && (
+          <Text style={{ color: auto.ok ? colors.ok : colors.error }}>
+            Automatic push at {hhmm(new Date(auto.at))}: {auto.message}
+          </Text>
+        )}
         <NotConnected />
-        <Button title="Push now" disabled={busy || !station || !connected} onPress={() => run(() => refresh(true))} />
+        <Button title="Push now" disabled={busy || !station || !connected} onPress={pushNow} />
         <Button title="Clear board" kind="plain" disabled={busy || !connected} onPress={clearBoard} />
       </Card>
       {view}
