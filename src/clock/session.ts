@@ -76,6 +76,16 @@ export class ClockSession {
     this.watch = null;
   }
 
+  /**
+   * The app is in front again. A phone suspends the app and its sockets, so the connection may be dead (or the wait before the
+   * next try long over): connect afresh now. A refused token is left alone, as always.
+   */
+  resume(): void {
+    if (!this.config || this.state.refused) return;
+    this.stop();
+    this.schedule(0);
+  }
+
   private schedule(ms: number): void {
     const generation = this.generation;
     this.timer = setTimeout(() => {
