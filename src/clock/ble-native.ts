@@ -32,17 +32,20 @@ async function poweredOn(): Promise<void> {
   const m = ble();
   const wait = (): Promise<State> =>
     new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        sub.remove();
-        resolve(State.Unknown);
-      }, 4000);
-      const sub = m.onStateChange((s) => {
-        if (s !== State.Unknown && s !== State.Resetting) {
-          clearTimeout(timer);
-          sub.remove();
-          resolve(s);
-        }
+      let sub: Subscription | undefined;
+      let done = false;
+      const finish = (s: State) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        sub?.remove();
+        resolve(s);
+      };
+      const timer = setTimeout(() => finish(State.Unknown), 4000);
+      sub = m.onStateChange((s) => {
+        if (s !== State.Unknown && s !== State.Resetting) finish(s);
       }, true);
+      if (done) sub.remove(); // the current state was reported before the subscription existed
     });
   const state = await wait();
   if (state === State.PoweredOn) return;

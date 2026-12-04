@@ -34,6 +34,7 @@ export class ClockSession {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private generation = 0; // changes with every configure/stop: a late answer of an old connection is ignored
   private running: Promise<void> | null = null;
+  private runningGeneration = 0;
 
   constructor(
     private connector: Connector,
@@ -95,10 +96,18 @@ export class ClockSession {
 
   /** One round: connect when needed, read the status. Safe to call at any time. */
   refresh(): Promise<void> {
-    this.running ??= this.round().finally(() => {
-      this.running = null;
-    });
-    return this.running;
+    // A round of an older configuration may still be waiting for a connection: the new round starts after it, never in its place.
+    if (this.running && this.runningGeneration === this.generation) return this.running;
+    const previous = this.running ?? Promise.resolve();
+    const run: Promise<void> = previous
+      .catch(() => undefined)
+      .then(() => this.round())
+      .finally(() => {
+        if (this.running === run) this.running = null;
+      });
+    this.running = run;
+    this.runningGeneration = this.generation;
+    return run;
   }
 
   private async round(): Promise<void> {

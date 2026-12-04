@@ -73,6 +73,18 @@ describe("ClockSession", () => {
     expect(clock.received.some((l) => l.startsWith("time-set "))).toBe(false);
   });
 
+  it("connects with a new configuration saved while an old attempt is still in flight", async () => {
+    let calls = 0;
+    const slowFirst: Connector = (host, _port, t) =>
+      ++calls === 1 ? new Promise((_, reject) => setTimeout(() => reject(new Error("no route")), 300)) : nodeConnector(host, clock.port, t);
+    session = new ClockSession(slowFirst, 50, 100);
+    session.configure({ host: "10.255.255.1", token: clock.token });
+    await new Promise((r) => setTimeout(r, 100));
+    session.configure({ host: "127.0.0.1", token: clock.token });
+    await until(() => session.getState().phase === "connected");
+    expect(session.getState().error).toBeNull();
+  });
+
   it("keeps polling over one connection", async () => {
     start();
     await until(() => clock.received.filter((l) => l === "status").length >= 3);
