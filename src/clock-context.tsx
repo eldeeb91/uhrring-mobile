@@ -15,7 +15,7 @@ interface ClockApi {
 const Context = createContext<ClockApi | null>(null);
 
 export function ClockProvider({ children }: { children: ReactNode }) {
-  const session = useMemo(() => new ClockSession(nativeConnector, 5000, 15000, bleOpener), []);
+  const session = useMemo(() => new ClockSession(nativeConnector, 5000, 15000, bleOpener, true), []);
   const state = useSyncExternalStore(session.subscribe, session.getState);
 
   useEffect(() => {

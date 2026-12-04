@@ -2,6 +2,7 @@ import { BleLink, BleOpener } from "./ble";
 import { ClockConfig, checkBleConfig, checkConfig } from "./config";
 import { ClockLink } from "./link";
 import { IdnInfo } from "./protocol";
+import { needsTime } from "./timesync";
 import { AuthRefused, Connector, TcpLink } from "./tcp";
 import { Watch } from "./watch";
 
@@ -39,6 +40,7 @@ export class ClockSession {
     private pollMs = 5000,
     private retryMs = 15000, // after a loss: another client such as Home Assistant may have taken the clock, do not fight it
     private bluetooth: BleOpener | null = null,
+    private autoTime = false, // set a clock without NTP when it is off, as the PC app does
   ) {}
 
   getState = (): SessionState => this.state;
@@ -115,6 +117,15 @@ export class ClockSession {
       }
       const status = await this.watch!.status();
       if (generation !== this.generation) return;
+      if (this.autoTime && needsTime(status, new Date())) {
+        try {
+          await this.watch!.setTime();
+          Object.assign(status, await this.watch!.status());
+        } catch {
+          // best effort: the next poll tries again
+        }
+        if (generation !== this.generation) return;
+      }
       this.set({ phase: "connected", status, error: null, refused: false });
     } catch (e) {
       if (generation !== this.generation) return;

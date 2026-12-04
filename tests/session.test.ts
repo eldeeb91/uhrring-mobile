@@ -58,6 +58,21 @@ describe("ClockSession", () => {
     expect(states[0].phase).toBe("connecting");
   });
 
+  it("sets a clock without NTP that is off, but leaves one that has the time from the internet alone", async () => {
+    clock.timeSource = null;
+    clock.time = "2001-01-01 00:00:00";
+    session = new ClockSession((_h, _p, t) => nodeConnector("127.0.0.1", clock.port, t), 50, 100, null, true);
+    session.configure({ host: "127.0.0.1", token: clock.token });
+    await until(() => clock.received.some((l) => l.startsWith("time-set ")));
+    session.stop();
+    clock.received.length = 0;
+    clock.timeSource = "ntp";
+    session = new ClockSession((_h, _p, t) => nodeConnector("127.0.0.1", clock.port, t), 50, 100, null, true);
+    session.configure({ host: "127.0.0.1", token: clock.token });
+    await until(() => clock.received.filter((l) => l === "status").length >= 2);
+    expect(clock.received.some((l) => l.startsWith("time-set "))).toBe(false);
+  });
+
   it("keeps polling over one connection", async () => {
     start();
     await until(() => clock.received.filter((l) => l === "status").length >= 3);

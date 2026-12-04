@@ -6,6 +6,8 @@ export class FakeNetworkClock {
   received: string[] = [];
   connections = 0;
   noise = false;
+  time = "2026-12-04 12:00:00";
+  timeSource: string | null = "ntp";
   private server: net.Server;
   private client: net.Socket | null = null;
   port = 0;
@@ -65,7 +67,7 @@ export class FakeNetworkClock {
       case "idn":
         return "@ IDN UhrRing,ESP32-C3,fw=0.2.1,id=ABCDEF,display=epd";
       case "status":
-        return "@ STATUS " + JSON.stringify({ time: "2026-12-04 12:00:00", time_source: "ntp", brightness: 0.5, wifi: { ip: "10.10.0.203" } });
+        return "@ STATUS " + JSON.stringify({ time: this.time, time_source: this.timeSource, brightness: 0.5, wifi: { ip: "10.10.0.203" } });
       case "settings-get":
         return "@ SETTINGS " + JSON.stringify(this.settings);
       case "settings-set": {
