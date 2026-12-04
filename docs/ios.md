@@ -27,14 +27,15 @@ network; Sideloadly needs a manual re-sign).
 1. GitHub > Actions > the run > Artifacts > download `uhrring-ios-unsigned-ipa` and unzip it to get `UhrRing-unsigned.ipa`.
 2. Connect the iPhone with USB and trust the PC. Open Sideloadly, drop the `.ipa` in, enter your Apple ID, press Start.
 3. On the iPhone: Settings > General > **VPN & Device Management** > your Apple ID > **Trust**.
-4. Open UhrRing. The first connection asks for **Local Network** access: allow it, or the app cannot reach the clock.
+4. Open UhrRing. The first connection asks for **Local Network** access (Wi-Fi) or **Bluetooth** access: allow it, or the app
+   cannot reach the clock. Over Bluetooth, iOS may also ask once to pair with the clock: accept.
 
 ## Limits
 
 - 7 days, then it has to be signed again. A free Apple ID may have only 3 apps signed at a time.
 - Apple's rules for free accounts can change; Sideloadly or AltStore can break after an iOS update.
-- Bluetooth and background work are not built yet. iOS suspends the app in the background, so it cannot keep the clock's time
-  or weather pushed while closed: the PC app or Home Assistant does that.
+- Background work is not possible: iOS suspends the app in the background, so it cannot keep the clock's time or weather
+  pushed while closed: the PC app or Home Assistant does that.
 - The cloud build works (it needs the `macos-26` image: Expo SDK 58 requires Xcode 26.4 or newer, `macos-15` is too old). The
   app connected to the clock from an iPhone (over a VPN to the clock's network), so the native TCP library works on iOS.
 
