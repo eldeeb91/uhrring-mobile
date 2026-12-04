@@ -35,5 +35,6 @@ network; Sideloadly needs a manual re-sign).
 - Apple's rules for free accounts can change; Sideloadly or AltStore can break after an iOS update.
 - Bluetooth and background work are not built yet. iOS suspends the app in the background, so it cannot keep the clock's time
   or weather pushed while closed: the PC app or Home Assistant does that.
-- The first iOS build has not been run yet. The JavaScript bundle for iOS is checked (`npx expo export --platform ios`), but
-  the Xcode build and the install are untested.
+- The cloud build works (it needs the `macos-26` image: Expo SDK 58 requires Xcode 26.4 or newer, `macos-15` is too old). The
+  install on an iPhone and the app's behaviour there are untested: the JavaScript is the same as Android's, but the native
+  TCP library has not been tried on iOS yet.
