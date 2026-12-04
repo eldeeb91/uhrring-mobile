@@ -1,3 +1,4 @@
+import Constants from "expo-constants";
 import { Card, NotConnected, Note, Page, Row, Title, colors } from "../ui";
 import { useClock } from "../clock-context";
 
@@ -24,7 +25,7 @@ export default function Home() {
       )}
       <Note>
         The clock serves one network connection at a time and the newest wins: while this app is connected, Home Assistant and the PC app
-        are pushed out.
+        are pushed out. App version {Constants.expoConfig?.version ?? "?"}.
       </Note>
     </Page>
   );
