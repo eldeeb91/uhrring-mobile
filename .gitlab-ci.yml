@@ -1,0 +1,28 @@
+# Builds an installable Android APK in a container (this PC has no Android toolchain and little disk space).
+# Needs a GitLab runner with Docker. Download the APK from the job's artifacts, copy it to the phone and open it.
+stages: [build]
+
+apk:
+  stage: build
+  image: mingc/android-build-box:latest
+  tags: []
+  timeout: 45 minutes
+  cache:
+    key: npm
+    paths: [.npm/, .gradle/]
+  variables:
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  script:
+    - node --version || (curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs)
+    - npm ci --cache .npm --prefer-offline
+    - npm test
+    - npm run typecheck
+    - npx expo prebuild --platform android --no-install
+    - cd android && ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+  artifacts:
+    name: uhrring-android-apk
+    paths: [android/app/build/outputs/apk/release/*.apk]
+    expire_in: 2 weeks
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+    - when: manual
