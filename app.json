@@ -5,7 +5,8 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
+    "scheme": "uhrring",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.uhrring.mobile",
@@ -27,7 +28,9 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-router",
+      "expo-status-bar"
     ]
   }
 }

@@ -1,6 +1,9 @@
 import { ClockLink, LineQueue, LinkError } from "./link";
 import { NETWORK_PORT, REPLY_PREFIX } from "./protocol";
 
+/** The clock said no to the token. Trying again with the same token only runs into the clock's lock-out. */
+export class AuthRefused extends LinkError {}
+
 /** What a TCP socket has to offer; react-native-tcp-socket and node:net both fit. */
 export interface RawSocket {
   write(data: string | Uint8Array): unknown;
@@ -56,11 +59,10 @@ export class TcpLink implements ClockLink {
     const reply = await this.readLine(AUTH_MS);
     if (reply === REPLY_PREFIX + "OK") return;
     if (reply === null) throw new LinkError("the clock did not answer the token");
-    throw new LinkError(
-      reply.includes("ERR")
-        ? "the clock refused the token (after a few wrong ones it locks out for a while)"
-        : "that is not the clock's network port",
-    );
+    if (reply.includes("ERR")) {
+      throw new AuthRefused("the clock refused the token (after a few wrong ones it locks out for a while)");
+    }
+    throw new LinkError("that is not the clock's network port");
   }
 
   async writeLine(line: string): Promise<void> {

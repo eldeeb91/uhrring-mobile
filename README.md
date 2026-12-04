@@ -4,16 +4,20 @@ A phone app (Android first, iOS next) for the UhrRing clock. React Native with E
 The clock side is in the `uhrring-firmware` repository, the PC app and the protocol documents are in `UhrRing`
 (`docs/usb-protocol.md`).
 
-## Status (phase 1)
+## Status
 
 - `src/clock/protocol.ts`: the clock's text protocol, a port of `uhrring/protocol.py`.
 - `src/clock/tcp.ts`: the network link (TCP port 8265, `auth <token>`), and `watch.ts`: the commands as methods.
-- `src/ClockApp.tsx`: connect (address and token), status, automatic dimming and manual brightness.
-- Tests (`npm test`) run the protocol and the link against a fake clock on a real local socket. `tests/vectors.json` holds what
-  the Python library produces for the same inputs; regenerate it with `tools/make_vectors.py` when the protocol changes, so
-  the two implementations cannot drift apart.
+- `src/clock/session.ts`: keeps one connection alive (polls, reconnects, never retries a refused token, applies changes). No
+  UI code, so it is tested without a phone.
+- Screens (Expo Router tabs in `src/app/`): **Home** (status), **Clock** (automatic dimming, manual brightness, time zone, set
+  the time), **Screens** (the e-paper catalog with pictures), **Connect** (address and token).
+- Tests (`npm test`) run the protocol, the link and the session against a fake clock on a real local socket. `tests/vectors.json`
+  holds what the Python library produces for the same inputs; regenerate it with `tools/make_vectors.py` when the protocol
+  changes, so the two implementations cannot drift apart.
 
-Not done yet: Bluetooth link, discovery (mDNS), the other screens, background work, the iOS build.
+Not done yet: Preview and themes, Office hours, Firmware, Weather, Trains, a Bluetooth link, mDNS discovery, background work,
+the iOS build.
 
 ## Plan
 

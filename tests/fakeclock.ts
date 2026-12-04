@@ -4,6 +4,7 @@ import net from "node:net";
 export class FakeNetworkClock {
   settings: Record<string, unknown> = { auto_dim: true, manual_brightness: 50, timezone_offset: 1 };
   received: string[] = [];
+  connections = 0;
   noise = false;
   private server: net.Server;
   private client: net.Socket | null = null;
@@ -31,6 +32,7 @@ export class FakeNetworkClock {
   }
 
   private accept(socket: net.Socket): void {
+    this.connections++;
     this.client?.destroy();
     this.client = socket;
     let buffer = "";

@@ -1,0 +1,130 @@
+import { ClockConfig, checkConfig } from "./config";
+import { IdnInfo } from "./protocol";
+import { AuthRefused, Connector, TcpLink } from "./tcp";
+import { Watch } from "./watch";
+
+export type Phase = "unconfigured" | "connecting" | "connected" | "error";
+
+export interface SessionState {
+  phase: Phase;
+  info: IdnInfo | null;
+  status: Record<string, any> | null;
+  settings: Record<string, any> | null;
+  error: string | null;
+  /** The token was refused: nothing is retried until the configuration changes. */
+  refused: boolean;
+}
+
+const EMPTY: SessionState = { phase: "unconfigured", info: null, status: null, settings: null, error: null, refused: false };
+
+export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/**
+ * Keeps one connection to the clock: connects, polls the status (the clock closes a quiet connection after 30 s), reconnects
+ * after a loss, and applies changes. No UI in here, so it is tested without a phone.
+ */
+export class ClockSession {
+  private state: SessionState = EMPTY;
+  private listeners = new Set<(s: SessionState) => void>();
+  private config: ClockConfig | null = null;
+  private watch: Watch | null = null;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private generation = 0; // changes with every configure/stop: a late answer of an old connection is ignored
+  private running: Promise<void> | null = null;
+
+  constructor(
+    private connector: Connector,
+    private pollMs = 5000,
+    private retryMs = 15000, // after a loss: another client such as Home Assistant may have taken the clock, do not fight it
+  ) {}
+
+  getState = (): SessionState => this.state;
+
+  subscribe = (listener: (s: SessionState) => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  private set(patch: Partial<SessionState>): void {
+    this.state = { ...this.state, ...patch };
+    this.listeners.forEach((l) => l(this.state));
+  }
+
+  /** Connect with this address and token (null: disconnect and stay quiet). */
+  configure(config: ClockConfig | null): void {
+    this.stop();
+    this.config = config;
+    if (!config) {
+      this.set({ ...EMPTY });
+      return;
+    }
+    this.set({ ...EMPTY, phase: "connecting" });
+    this.schedule(0);
+  }
+
+  stop(): void {
+    this.generation++;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    this.watch?.close();
+    this.watch = null;
+  }
+
+  private schedule(ms: number): void {
+    const generation = this.generation;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      if (generation === this.generation) void this.refresh();
+    }, ms);
+  }
+
+  /** One round: connect when needed, read the status. Safe to call at any time. */
+  refresh(): Promise<void> {
+    this.running ??= this.round().finally(() => {
+      this.running = null;
+    });
+    return this.running;
+  }
+
+  private async round(): Promise<void> {
+    const generation = this.generation;
+    if (!this.config) return;
+    let next = this.pollMs;
+    try {
+      if (!this.watch) {
+        const { host, token } = checkConfig(this.config.host, this.config.token);
+        const watch = new Watch(await TcpLink.connect(this.connector, host, token));
+        if (generation !== this.generation) return watch.close();
+        this.watch = watch;
+        const [info, settings] = [await watch.idn(), await watch.settings()];
+        if (generation !== this.generation) return;
+        this.set({ info, settings });
+      }
+      const status = await this.watch!.status();
+      if (generation !== this.generation) return;
+      this.set({ phase: "connected", status, error: null, refused: false });
+    } catch (e) {
+      if (generation !== this.generation) return;
+      this.watch?.close();
+      this.watch = null;
+      const refused = e instanceof AuthRefused;
+      this.set({ phase: "error", status: null, error: messageOf(e), refused });
+      if (refused) return;
+      next = this.retryMs;
+    }
+    this.schedule(next);
+  }
+
+  /** Runs `work` on the connected clock; rejects with a message fit to show when there is no connection. */
+  async use<T>(work: (watch: Watch) => Promise<T>): Promise<T> {
+    if (!this.watch) throw new Error("the clock is not connected");
+    return work(this.watch);
+  }
+
+  /** Change a setting and keep the local copy in step. */
+  async change(key: string, value: unknown): Promise<boolean> {
+    const needsRestart = await this.use((w) => w.setSetting(key, value));
+    this.set({ settings: { ...this.state.settings, [key]: value } });
+    return needsRestart;
+  }
+}
