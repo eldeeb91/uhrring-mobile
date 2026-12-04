@@ -36,5 +36,11 @@ network; Sideloadly needs a manual re-sign).
 - Bluetooth and background work are not built yet. iOS suspends the app in the background, so it cannot keep the clock's time
   or weather pushed while closed: the PC app or Home Assistant does that.
 - The cloud build works (it needs the `macos-26` image: Expo SDK 58 requires Xcode 26.4 or newer, `macos-15` is too old). The
-  install on an iPhone and the app's behaviour there are untested: the JavaScript is the same as Android's, but the native
-  TCP library has not been tried on iOS yet.
+  app connected to the clock from an iPhone (over a VPN to the clock's network), so the native TCP library works on iOS.
+
+## If "Connecting" never ends
+
+The phone must reach the clock's address on TCP port 8265. A connection that hangs means the network drops the phone's
+packets (Wi-Fi client isolation or a separate guest network: the PC can reach the clock but not the phone), or Local Network
+access is off (Settings > Privacy & Security > Local Network > UhrRing). The app gives up after about 7 seconds and says
+so. A VPN into the clock's network gets around client isolation.
