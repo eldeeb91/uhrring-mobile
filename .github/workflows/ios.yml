@@ -11,10 +11,12 @@ on:
 
 jobs:
   ipa:
-    runs-on: macos-15
+    runs-on: macos-26   # Expo SDK 58 needs Xcode 26.4 or newer; macos-15 only has 16.4 (default) to 26.3
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: Xcode
+        run: xcodebuild -version
       - uses: actions/setup-node@v4
         with:
           node-version: 22
