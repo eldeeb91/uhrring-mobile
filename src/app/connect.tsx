@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Pressable, Text, TextInput, StyleSheet, View } from "react-native";
-import { checkBleConfig, checkConfig } from "../clock/config";
+import { ClockConfig, checkBleConfig, checkConfig } from "../clock/config";
 import { FoundClock, scanClocks } from "../clock/ble-native";
 import { messageOf } from "../clock/session";
 import { Button, Card, Note, Page, Title, colors } from "../ui";
@@ -14,6 +14,7 @@ export default function Connect() {
   const [via, setVia] = useState<Via>("wifi");
   const [host, setHost] = useState("");
   const [token, setToken] = useState("");
+  const [showToken, setShowToken] = useState(false);
   const [device, setDevice] = useState<{ id: string; name: string } | null>(null);
   const [found, setFound] = useState<FoundClock[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -23,19 +24,24 @@ export default function Connect() {
     loadConfig().then((c) => {
       if (!c) return;
       setToken(c.token);
-      if (c.via === "ble" && c.deviceId) {
-        setVia("ble");
-        setDevice({ id: c.deviceId, name: c.deviceName || "UhrRing" });
-      } else {
-        setHost(c.host);
-      }
+      setHost(c.host);
+      if (c.deviceId) setDevice({ id: c.deviceId, name: c.deviceName || "UhrRing" });
+      setVia(c.via === "ble" ? "ble" : "wifi");
     });
   }, []);
+
+  /** Both ways are remembered: the connection in use, and what was typed or picked for the other. */
+  const remembered = (config: ClockConfig): ClockConfig => ({
+    ...config,
+    host: config.host || host.trim(),
+    deviceId: config.deviceId ?? device?.id,
+    deviceName: config.deviceName ?? device?.name,
+  });
 
   const save = async () => {
     try {
       setProblem(null);
-      await connect(via === "ble" ? checkBleConfig(device?.id ?? "", device?.name ?? "", token) : checkConfig(host, token));
+      await connect(remembered(via === "ble" ? checkBleConfig(device?.id ?? "", device?.name ?? "", token) : checkConfig(host, token)));
     } catch (e) {
       setProblem(messageOf(e));
     }
@@ -93,7 +99,8 @@ export default function Connect() {
             ))}
           </>
         )}
-        <TextInput style={styles.input} placeholder="Token, e.g. 0123-4567-89ab" autoCapitalize="none" autoCorrect={false} secureTextEntry value={token} onChangeText={setToken} />
+        <TextInput style={styles.input} placeholder="Token, e.g. 0123-4567-89ab" autoCapitalize="none" autoCorrect={false} secureTextEntry={!showToken} value={token} onChangeText={setToken} />
+        <Button title={showToken ? "Hide token" : "Show token"} kind="plain" onPress={() => setShowToken(!showToken)} />
         {problem && <Text style={{ color: colors.error }}>{problem}</Text>}
         <Button title="Save and connect" onPress={save} />
       </Card>

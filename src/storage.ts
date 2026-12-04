@@ -3,16 +3,23 @@ import { ClockConfig } from "./clock/config";
 
 const KEY = "uhrring.clock";
 
-/** The clock's address and token. The token is a password for the clock, so it lives in the system's secure storage. */
+/**
+ * The clock's address (Wi-Fi), its Bluetooth device and the token, and which of the two is in use. Both ways are kept, so switching
+ * from one to the other does not forget the other. The token is a password for the clock, so it lives in the system's secure storage.
+ */
 export async function loadConfig(): Promise<ClockConfig | null> {
   try {
     const text = await SecureStore.getItemAsync(KEY);
     const data = text ? JSON.parse(text) : null;
     if (!data?.token) return null;
-    if (data.via === "ble" && data.deviceId) {
-      return { via: "ble", host: "", token: String(data.token), deviceId: String(data.deviceId), deviceName: String(data.deviceName ?? "") };
-    }
-    return data.host ? { via: "wifi", host: String(data.host), token: String(data.token) } : null;
+    const config: ClockConfig = {
+      via: data.via === "ble" ? "ble" : "wifi",
+      host: String(data.host ?? ""),
+      token: String(data.token),
+      deviceId: data.deviceId ? String(data.deviceId) : undefined,
+      deviceName: data.deviceName ? String(data.deviceName) : undefined,
+    };
+    return config.via === "ble" ? (config.deviceId ? config : null) : config.host ? config : null;
   } catch {
     return null;
   }
