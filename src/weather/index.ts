@@ -123,10 +123,13 @@ const WMO: [number[], string][] = [
 ];
 
 /** A WMO weather code in words. */
-export const describeCode = (code: number): string => WMO.find(([codes]) => codes.includes(code))?.[1] ?? `Weather code ${code}`;
+export const shown = (value: number | null | undefined, unit = ""): string => (value === null || value === undefined || Number.isNaN(value) ? "-" : `${value}${unit}`);
+
+export const describeCode = (code: number | null | undefined): string =>
+  code === null || code === undefined ? "-" : WMO.find(([codes]) => codes.includes(code))?.[1] ?? `Weather code ${code}`;
 
 export const describeWeather = (v: WeatherValues): string[] => [
-  `Now: ${v.temp}°, ${describeCode(v.code)}`,
-  `Today: ${v.lo}° to ${v.hi}°, rain ${v.rain}%`,
-  `Tomorrow: ${v.tlo}° to ${v.thi}°, ${describeCode(v.tcode)}`,
+  `Now: ${shown(v.temp, "°")}, ${describeCode(v.code)}`,
+  `Today: ${shown(v.lo, "°")} to ${shown(v.hi, "°")}, rain ${shown(v.rain, "%")}`,
+  `Tomorrow: ${shown(v.tlo, "°")} to ${shown(v.thi, "°")}, ${describeCode(v.tcode)}`,
 ];

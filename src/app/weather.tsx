@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Switch, Text, TextInput, View } from "react-native";
 import { WeatherValues } from "../clock/protocol";
-import { EXPIRES_ON_CLOCK_H, Place, RETRY_AFTER_FAILURE_MS, describeWeather, fetchWeather, jsonFetcher, locate, weatherDue } from "../weather";
+import { EXPIRES_ON_CLOCK_H, Place, RETRY_AFTER_FAILURE_MS, describeWeather, fetchWeather, shown as plain, jsonFetcher, locate, weatherDue } from "../weather";
 import { Button, Card, NotConnected, Note, Page, Title, colors, useAction } from "../ui";
 import { loadWeatherPrefs, saveWeatherPrefs } from "../storage";
 import { useClock } from "../clock-context";
@@ -71,7 +71,7 @@ export default function Weather() {
     if (push) {
       await session.use((w) => w.pushWeather(values));
       pushedAt.current = Date.now();
-      return `Pushed to the clock: ${place.name}, ${values.temp} degrees, today ${values.lo} to ${values.hi}.`;
+      return `Pushed to the clock: ${place.name}, ${plain(values.temp)} degrees, today ${plain(values.lo)} to ${plain(values.hi)}.`;
     }
     return "";
   };

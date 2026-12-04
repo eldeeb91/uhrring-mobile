@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import net from "node:net";
 
 /** A clock behind a real TCP socket on this PC with the clock's network rules: `auth <token>` first, one client, newest wins. */
@@ -8,6 +9,13 @@ export class FakeNetworkClock {
   noise = false;
   time = "2026-12-04 12:00:00";
   timeSource: string | null = "ntp";
+  /** Firmware push (OTA) mode: set `otaRefuse` or `otaFinalError` to make it fail, `otaSilent` to never acknowledge. */
+  otaRefuse: string | null = null;
+  otaFinalError: string | null = null;
+  otaSilent = false;
+  otaInstalled: Buffer | null = null;
+  otaMaxAhead = 0; // the most unacknowledged bytes the clock ever held
+  private ota: { size: number; sha: string; data: Buffer; acked: number } | null = null;
   private server: net.Server;
   private client: net.Socket | null = null;
   port = 0;
@@ -41,6 +49,10 @@ export class FakeNetworkClock {
     let authenticated = false;
     socket.on("error", () => undefined);
     socket.on("data", (chunk) => {
+      if (authenticated && this.ota) {
+        this.receiveRaw(socket, Buffer.from(chunk));
+        return;
+      }
       buffer += chunk.toString("utf8");
       for (let end = buffer.indexOf("\n"); end >= 0; end = buffer.indexOf("\n")) {
         const line = buffer.slice(0, end).trim();
@@ -59,11 +71,40 @@ export class FakeNetworkClock {
     });
   }
 
+  /** The raw bytes of a firmware push: acknowledged every 2048 bytes, checked at the end. */
+  private receiveRaw(socket: net.Socket, chunk: Buffer): void {
+    const ota = this.ota!;
+    ota.data = Buffer.concat([ota.data, chunk.subarray(0, ota.size - ota.data.length)]);
+    this.otaMaxAhead = Math.max(this.otaMaxAhead, ota.data.length - ota.acked);
+    if (ota.data.length >= ota.size) {
+      this.ota = null;
+      if (this.otaFinalError) socket.write(`@ ERR ${this.otaFinalError}\n`);
+      else if (createHash("sha256").update(ota.data).digest("hex") !== ota.sha) socket.write("@ ERR the checksum does not match\n");
+      else {
+        this.otaInstalled = ota.data;
+        socket.write("@ OK ota-done\n");
+      }
+    } else if (!this.otaSilent && ota.data.length - ota.acked >= 2048) {
+      ota.acked = ota.data.length;
+      socket.write(`@ OTA ${ota.acked}\n`);
+    }
+  }
+
   /** The reply line to a command line (null: none). Used by the Bluetooth fake as well. */
   handle(line: string): string | null {
     const [name, ...rest] = line.split(" ");
     const args = rest.join(" ");
     switch (name) {
+      case "update":
+        return "@ OK checking";
+      case "ota-begin": {
+        const [size, sha] = args.split(" ");
+        if (!/^\d+$/.test(size ?? "") || !/^[0-9a-f]{64}$/.test(sha ?? "")) return "@ ERR usage: ota-begin SIZE SHA256";
+        if (this.otaRefuse) return `@ ERR ${this.otaRefuse}`;
+        this.ota = { size: Number(size), sha, data: Buffer.alloc(0), acked: 0 };
+        this.otaMaxAhead = 0;
+        return "@ OK ota-ready 2048 3072";
+      }
       case "idn":
         return "@ IDN UhrRing,ESP32-C3,fw=0.2.1,id=ABCDEF,display=epd";
       case "status":

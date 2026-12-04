@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { weatherSetLine } from "../src/clock/protocol";
-import { UnknownPlace, WeatherError, fetchWeather, jsonFetcher, locate, roundHalfEven, weatherDue } from "../src/weather";
+import { UnknownPlace, WeatherError, describeWeather, fetchWeather, jsonFetcher, locate, roundHalfEven, weatherDue } from "../src/weather";
 
 // Trimmed Open-Meteo replies for Graz.
 const GEOCODE = { results: [{ id: 2778067, name: "Graz", latitude: 47.06667, longitude: 15.45, country: "Austria", admin1: "Styria" }], generationtime_ms: 0.4 };
@@ -55,6 +55,12 @@ describe("weather", () => {
 
     const odd = fakeFetch((url) => reply(url.includes("geocoding") ? GEOCODE : { current: {} })).fetchJson;
     await expect(fetchWeather("Graz", odd)).rejects.toThrow(WeatherError);
+  });
+
+  it("shows a dash, never null, for a missing value", () => {
+    const text = describeWeather({ temp: 2, code: 3, hi: 5, lo: 0, rain: null as unknown as number, tcode: 71, thi: 2, tlo: -4 }).join("\n");
+    expect(text).toContain("rain -");
+    expect(text).not.toContain("null");
   });
 
   it("pushes after connecting, every 30 minutes, and again after a minute when the clock has no weather", () => {

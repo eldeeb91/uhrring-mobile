@@ -55,3 +55,20 @@ export async function loadWeatherPrefs<T extends object>(): Promise<Partial<T> |
 export async function saveWeatherPrefs(prefs: object): Promise<void> {
   await SecureStore.setItemAsync(WEATHER_KEY, JSON.stringify(prefs));
 }
+
+const FIRMWARE_KEY = "uhrring.firmware";
+
+/** What the Firmware screen keeps (the release repository's address and the channel; empty: the clock's own settings). */
+export async function loadFirmwarePrefs<T extends object>(): Promise<Partial<T> | null> {
+  try {
+    const text = await SecureStore.getItemAsync(FIRMWARE_KEY);
+    const data = text ? JSON.parse(text) : null;
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveFirmwarePrefs(prefs: object): Promise<void> {
+  await SecureStore.setItemAsync(FIRMWARE_KEY, JSON.stringify(prefs));
+}
