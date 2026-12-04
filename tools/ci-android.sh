@@ -44,10 +44,20 @@ yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 
 java -version 2>&1 | head -n 1
 node --version
 
+report() { echo "== memory at exit:"; free -m; }
+trap 'status=$?; [ $status -ne 0 ] && report' EXIT
+
 npm ci
 npm test
 npm run typecheck
 npx expo prebuild --platform android --no-install
 cd android
-./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+# Stale Gradle/Kotlin daemons of an earlier (killed) run would keep holding memory.
+./gradlew --stop || true
+pkill -u "$(id -u)" -f KotlinCompileDaemon || true
+# The runner has 7 GB: cap Gradle (3 GB) and the Kotlin compiler (1.5 GB) and compile with two workers, so the Linux
+# out-of-memory killer does not stop the build. --build-cache lets a retry reuse what an earlier run already compiled.
+./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon --max-workers=2 --build-cache \
+  -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m -XX:+HeapDumpOnOutOfMemoryError" \
+  -Dorg.gradle.parallel=false -Pkotlin.daemon.jvmargs="-Xmx1536m"
 ls -l app/build/outputs/apk/release/
