@@ -1,4 +1,5 @@
 import { ReactNode, useState } from "react";
+import { Link, usePathname } from "expo-router";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { messageOf } from "./clock/session";
 import { useClock } from "./clock-context";
@@ -13,7 +14,22 @@ export function Page({ children }: { children: ReactNode }) {
   );
 }
 
-export const Title = ({ children }: { children: ReactNode }) => <Text style={styles.title}>{children}</Text>;
+const MORE_SCREENS = ["/colours", "/weather", "/trains", "/office", "/firmware"];
+
+/** On a screen of the More list, a way back to the list. */
+export const Title = ({ children }: { children: ReactNode }) => {
+  const path = usePathname();
+  return (
+    <>
+      {MORE_SCREENS.includes(path) && (
+        <Link href="/more" style={styles.back}>
+          ‹ More
+        </Link>
+      )}
+      <Text style={styles.title}>{children}</Text>
+    </>
+  );
+};
 export const Note = ({ children }: { children: ReactNode }) => <Text style={styles.note}>{children}</Text>;
 
 export function Card({ children, selected = false }: { children: ReactNode; selected?: boolean }) {
@@ -79,6 +95,7 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: "#fff" },
   pageContent: { padding: 16, gap: 12 },
   title: { fontSize: 24, fontWeight: "600", color: colors.text },
+  back: { color: colors.accent, fontSize: 16, paddingVertical: 4 },
   note: { color: colors.muted, fontSize: 13 },
   noteText: { color: colors.muted },
   card: { borderWidth: 1, borderColor: colors.line, borderRadius: 10, padding: 12, gap: 8, backgroundColor: colors.card },

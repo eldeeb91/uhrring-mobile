@@ -3,6 +3,12 @@ import { StatusBar } from "expo-status-bar";
 import { ClockProvider } from "../clock-context";
 import { colors } from "../ui";
 
+/**
+ * A screen reached from the More list, without a button of its own in the tab bar. (`href: null` would hide it as well, but
+ * in this Expo Router version a hidden tab cannot be opened: it redirects to the first tab.)
+ */
+const hiddenTab = (title: string) => ({ title, tabBarButton: () => null, tabBarItemStyle: { display: "none" as const } });
+
 export default function Layout() {
   return (
     <ClockProvider>
@@ -12,11 +18,11 @@ export default function Layout() {
         <Tabs.Screen name="screens" options={{ title: "Screens" }} />
         <Tabs.Screen name="more" options={{ title: "More" }} />
         <Tabs.Screen name="connect" options={{ title: "Connect" }} />
-        <Tabs.Screen name="colours" options={{ href: null, title: "Colours" }} />
-        <Tabs.Screen name="weather" options={{ href: null, title: "Weather" }} />
-        <Tabs.Screen name="trains" options={{ href: null, title: "Trains" }} />
-        <Tabs.Screen name="office" options={{ href: null, title: "Office" }} />
-        <Tabs.Screen name="firmware" options={{ href: null, title: "Firmware" }} />
+        <Tabs.Screen name="colours" options={hiddenTab("Colours")} />
+        <Tabs.Screen name="weather" options={hiddenTab("Weather")} />
+        <Tabs.Screen name="trains" options={hiddenTab("Trains")} />
+        <Tabs.Screen name="office" options={hiddenTab("Office")} />
+        <Tabs.Screen name="firmware" options={hiddenTab("Firmware")} />
       </Tabs>
       <StatusBar style="auto" />
     </ClockProvider>
