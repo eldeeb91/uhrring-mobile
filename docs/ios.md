@@ -1,0 +1,39 @@
+# UhrRing on an iPhone (no Mac, no paid Apple account)
+
+Apple only lets apps onto a phone when they are signed. Without the $99 developer account the way is: build an **unsigned**
+app in the cloud, then sign it yourself with a **free Apple ID** while installing it from Windows. The signature lasts
+**7 days**, then the app stops opening until it is signed again (AltStore does that by itself while your PC is on the same
+network; Sideloadly needs a manual re-sign).
+
+## What happens where
+
+| Step | Where |
+|---|---|
+| Build the unsigned `.ipa` | GitHub Actions, macOS runner (`.github/workflows/ios.yml`). GitLab has no free macOS runners, so this repository needs a GitHub copy. Free for public repositories. |
+| Sign and install | Your Windows PC: Sideloadly or AltStore, a USB cable, your Apple ID |
+| Use | The iPhone, on the same Wi-Fi as the clock |
+
+## One-time setup
+
+1. **GitHub copy.** Create an empty public repository on GitHub and push this one to it (`git remote add github <url>`,
+   `git push github main`). The iOS build then starts by itself on every push, or run it from the Actions tab
+   ("iOS (unsigned)" > Run workflow). Keep GitLab as the main repository; GitHub is only the place the iOS build runs.
+2. **On the PC:** install Sideloadly (https://sideloadly.io) and, because it needs them, Apple's **iTunes** and **iCloud** for
+   Windows, the versions from apple.com, not the Microsoft Store ones. A work PC may block this: try it on a private PC if so.
+3. **On the iPhone:** Settings > Privacy & Security > **Developer Mode** on (the phone restarts).
+
+## Every build
+
+1. GitHub > Actions > the run > Artifacts > download `uhrring-ios-unsigned-ipa` and unzip it to get `UhrRing-unsigned.ipa`.
+2. Connect the iPhone with USB and trust the PC. Open Sideloadly, drop the `.ipa` in, enter your Apple ID, press Start.
+3. On the iPhone: Settings > General > **VPN & Device Management** > your Apple ID > **Trust**.
+4. Open UhrRing. The first connection asks for **Local Network** access: allow it, or the app cannot reach the clock.
+
+## Limits
+
+- 7 days, then it has to be signed again. A free Apple ID may have only 3 apps signed at a time.
+- Apple's rules for free accounts can change; Sideloadly or AltStore can break after an iOS update.
+- Bluetooth and background work are not built yet. iOS suspends the app in the background, so it cannot keep the clock's time
+  or weather pushed while closed: the PC app or Home Assistant does that.
+- The first iOS build has not been run yet. The JavaScript bundle for iOS is checked (`npx expo export --platform ios`), but
+  the Xcode build and the install are untested.

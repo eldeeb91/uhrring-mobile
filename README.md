@@ -26,8 +26,8 @@ the iOS build.
 2. A Bluetooth link (`react-native-ble-plx`) for places without Wi-Fi, and mDNS discovery of `_uhrring._tcp`.
 3. Android: a foreground service for time sync, weather and the train board.
 4. iOS: a GitHub Actions macOS job builds an unsigned `.ipa`; sign and install it from Windows with Sideloadly or AltStore
-   (free Apple ID, valid 7 days). iOS suspends apps, so background pushing is not possible there: the PC or Home Assistant
-   stays the always-on host.
+   (free Apple ID, valid 7 days). Step by step in [docs/ios.md](docs/ios.md). iOS suspends apps, so background pushing is not
+   possible there: the PC or Home Assistant stays the always-on host.
 
 ## Limits to know
 

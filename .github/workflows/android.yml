@@ -1,11 +1,8 @@
 name: Android
 
-# Builds an installable APK in the cloud (this PC has no Android toolchain and little disk space).
+# Builds an installable APK on GitHub (the main Android build runs on GitLab, see .gitlab-ci.yml; this is the fallback).
 # Download it from the run's Artifacts, copy it to the phone and open it (allow "install unknown apps" for the browser/files app).
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 jobs:
