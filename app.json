@@ -2,7 +2,7 @@
   "expo": {
     "name": "UhrRing",
     "slug": "uhrring",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -10,12 +10,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.uhrring.mobile",
+      "buildNumber": "2",
       "infoPlist": {
         "NSLocalNetworkUsageDescription": "UhrRing talks to your clock on the local network."
       }
     },
     "android": {
       "package": "app.uhrring.mobile",
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -31,7 +33,7 @@
       "expo-secure-store",
       "expo-router",
       "expo-status-bar",
-      "react-native-ble-plx"
+      ["react-native-ble-plx", { "bluetoothAlwaysPermission": "UhrRing connects to your clock over Bluetooth." }]
     ]
   }
 }
