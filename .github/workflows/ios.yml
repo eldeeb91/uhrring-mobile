@@ -28,10 +28,24 @@ jobs:
       - name: Build without signing
         working-directory: ios
         run: |
-          set -o pipefail
+          status=0
           xcodebuild -workspace UhrRing.xcworkspace -scheme UhrRing -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -n 40
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > "$GITHUB_WORKSPACE/xcodebuild.log" 2>&1 || status=$?
+          tail -n 60 "$GITHUB_WORKSPACE/xcodebuild.log"
+          if [ "$status" -ne 0 ]; then
+            # the first distinct error lines become annotations of the run (readable without the log)
+            grep -E "error:|BUILD FAILED|Signing for|requires a development team" "$GITHUB_WORKSPACE/xcodebuild.log" | sort -u | head -n 12 \
+              | while IFS= read -r line; do echo "::error title=xcodebuild::${line//%/%25}"; done
+            exit "$status"
+          fi
+      - name: Keep the full Xcode log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore
       - name: Package the .ipa
         run: |
           set -e
