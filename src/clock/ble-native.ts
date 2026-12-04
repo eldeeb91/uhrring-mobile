@@ -1,5 +1,5 @@
 import { PermissionsAndroid, Platform } from "react-native";
-import { BleManager, Device, State, Subscription } from "react-native-ble-plx";
+import { BleError, BleManager, Device, State, Subscription } from "react-native-ble-plx";
 import { fromBase64, toBase64 } from "./base64";
 import { BleConnection, BleOpener, RX_UUID, SERVICE_UUID, TX_UUID, pieceFor } from "./ble";
 
@@ -82,6 +82,27 @@ export async function scanClocks(scanMs = 6000): Promise<FoundClock[]> {
   return [...found.values()].sort((a, b) => b.rssi - a.rssi);
 }
 
+/** The error with what the platform said, so a failure can be understood from the screen alone. */
+function describe(e: unknown): string {
+  const b = e as Partial<BleError> | undefined;
+  const parts = [b?.message ?? String(e)];
+  if (b?.reason) parts.push(b.reason);
+  const codes = [b?.errorCode != null && `ble ${b.errorCode}`, b?.attErrorCode != null && `att ${b.attErrorCode}`, b?.iosErrorCode != null && `ios ${b.iosErrorCode}`, b?.androidErrorCode != null && `android ${b.androidErrorCode}`].filter(Boolean);
+  return codes.length ? `${parts.join(": ")} [${codes.join(", ")}]` : parts.join(": ");
+}
+
+/** The clock's characteristic needs an encrypted link: the first write is refused until the phone has paired (the system asks). */
+function needsPairing(e: unknown): boolean {
+  const b = e as Partial<BleError> | undefined;
+  const code = b?.attErrorCode ?? b?.iosErrorCode ?? b?.androidErrorCode;
+  if (code === 5 || code === 8 || code === 15) return true; // insufficient authentication, authorization, encryption
+  return /insufficient|encrypt|authenticat|authoriz|pair/i.test(`${b?.message ?? ""} ${b?.reason ?? ""}`);
+}
+
+const PAIR_RETRY_MS = 1500;
+const PAIR_TRIES = Math.ceil(PAIR_MS / PAIR_RETRY_MS);
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** Opens the clock's GATT service with react-native-ble-plx (a native module: needs a real build, not Expo Go). */
 export const bleOpener: BleOpener = async (deviceId, onData, onLost) => {
   await allowed();
@@ -89,6 +110,7 @@ export const bleOpener: BleOpener = async (deviceId, onData, onLost) => {
   const m = ble();
   const subs: Subscription[] = [];
   let finished = false;
+  let wrote = false;
   const lost = (reason: string) => {
     if (!finished) {
       finished = true;
@@ -105,10 +127,10 @@ export const bleOpener: BleOpener = async (deviceId, onData, onLost) => {
     const device: Device = await m.connectToDevice(deviceId, { requestMTU: 247 });
     subs.push(m.onDeviceDisconnected(deviceId, () => lost("the clock went out of Bluetooth range or closed the connection")));
     await device.discoverAllServicesAndCharacteristics();
-    // Subscribing is the first access to an encrypted characteristic: the phone pairs here ("Just Works", maybe one prompt).
+    // The clock's RX characteristic needs an encrypted link: the phone pairs ("Just Works", maybe one prompt) at the first write.
     subs.push(
       m.monitorCharacteristicForDevice(deviceId, SERVICE_UUID, TX_UUID, (error, characteristic) => {
-        if (error) lost(error.message);
+        if (error) lost(describe(error));
         else if (characteristic?.value) onData(fromBase64(characteristic.value));
       }),
     );
@@ -117,8 +139,20 @@ export const bleOpener: BleOpener = async (deviceId, onData, onLost) => {
       piece: pieceFor(mtu),
       write: async (data, withResponse) => {
         const value = toBase64(data);
-        if (withResponse) await m.writeCharacteristicWithResponseForDevice(deviceId, SERVICE_UUID, RX_UUID, value);
-        else await m.writeCharacteristicWithoutResponseForDevice(deviceId, SERVICE_UUID, RX_UUID, value);
+        for (let attempt = 1; ; attempt++) {
+          try {
+            if (withResponse) await m.writeCharacteristicWithResponseForDevice(deviceId, SERVICE_UUID, RX_UUID, value);
+            else await m.writeCharacteristicWithoutResponseForDevice(deviceId, SERVICE_UUID, RX_UUID, value);
+            wrote = true;
+            return;
+          } catch (e) {
+            // Pairing happens while the first write is refused: wait for the person to accept it, then write again. A
+            // first write that fails for an unnamed reason gets a few tries too (the phone's error text is not always clear).
+            const limit = needsPairing(e) ? PAIR_TRIES : wrote ? 1 : 6;
+            if (finished || attempt >= limit) throw new Error(describe(e));
+            await pause(PAIR_RETRY_MS);
+          }
+        }
       },
       close: () => {
         finished = true;
@@ -136,7 +170,7 @@ export const bleOpener: BleOpener = async (deviceId, onData, onLost) => {
   } catch (e) {
     finished = true;
     release();
-    throw e;
+    throw new Error(describe(e));
   } finally {
     clearTimeout(timer);
   }
