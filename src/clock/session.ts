@@ -143,7 +143,8 @@ export class ClockSession {
       const refused = e instanceof AuthRefused;
       this.set({ phase: "error", status: null, error: messageOf(e), refused });
       if (refused) return;
-      next = this.retryMs;
+      // A Bluetooth link mostly breaks from a weak signal, not from another client taking the clock: try again soon.
+      next = this.config?.via === "ble" ? Math.min(this.retryMs, 4000) : this.retryMs;
     }
     this.schedule(next);
   }

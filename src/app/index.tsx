@@ -20,7 +20,7 @@ export default function Home() {
           <Row label="Internet" value={wifi?.internet ? "yes" : "no"} />
           <Row label="LED brightness" value={percent(status.brightness)} />
           <Row label="Room temperature" value={typeof status.temperature === "number" ? `${status.temperature.toFixed(1)} °C` : "-"} />
-          {info && <Row label="Firmware" value={`${info.fw}${info.display ? ` (${info.display})` : ""}`} />}
+          {info && <Row label="Firmware" value={`${info.fw}${status.build ? ` (build ${status.build})` : ""}${info.display ? `, ${info.display}` : ""}`} />}
         </Card>
       )}
       <Note>
