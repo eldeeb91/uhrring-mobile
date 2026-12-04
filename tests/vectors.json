@@ -1,0 +1,197 @@
+{
+ "board": [
+  {
+   "rows": [
+    [
+     "S1",
+     600,
+     0,
+     false
+    ]
+   ],
+   "station": "Graz Hbf",
+   "line": "board-set {\"station\":\"Graz Hbf\",\"l0\":\"S1\",\"m0\":600}"
+  },
+  {
+   "rows": [
+    [
+     "REX7",
+     615,
+     3,
+     false
+    ],
+    [
+     "S1",
+     620,
+     0,
+     true
+    ],
+    [
+     "RJX 65",
+     1500,
+     12,
+     false
+    ]
+   ],
+   "station": "Graz Stra\u00dfgang Bahnhst",
+   "line": "board-set {\"station\":\"Graz Strassgang Bahnhst\",\"l0\":\"REX7\",\"m0\":615,\"d0\":3,\"l1\":\"S1\",\"m1\":620,\"x1\":1,\"l2\":\"RJX 65\",\"m2\":1500,\"d2\":12}"
+  },
+  {
+   "rows": [
+    [
+     "S1",
+     1,
+     0,
+     false
+    ],
+    [
+     "S2",
+     2,
+     -2,
+     false
+    ],
+    [
+     "S3",
+     3,
+     0,
+     false
+    ],
+    [
+     "S4",
+     4,
+     0,
+     false
+    ],
+    [
+     "S5",
+     5,
+     0,
+     false
+    ]
+   ],
+   "station": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "line": "board-set {\"station\":\"xxxxxxxxxxxxxxxxxxxxxxxx\",\"l0\":\"S1\",\"m0\":1,\"l1\":\"S2\",\"m1\":2,\"d1\":-2,\"l2\":\"S3\",\"m2\":3,\"l3\":\"S4\",\"m3\":4,\"l4\":\"S5\",\"m4\":5}"
+  }
+ ],
+ "weather": {
+  "values": {
+   "temp": 3.5,
+   "code": 61,
+   "hi": 5,
+   "lo": -1,
+   "rain": 80,
+   "tcode": 3,
+   "thi": 6,
+   "tlo": 0
+  },
+  "line": "weather-set {\"temp\":3.5,\"code\":61,\"hi\":5,\"lo\":-1,\"rain\":80,\"tcode\":3,\"thi\":6,\"tlo\":0}"
+ },
+ "time": [
+  {
+   "t": [
+    2026,
+    12,
+    4,
+    7,
+    5,
+    9
+   ],
+   "manual": false,
+   "line": "time-set 2026 12 4 7 5 9"
+  },
+  {
+   "t": [
+    2026,
+    12,
+    4,
+    7,
+    5,
+    9
+   ],
+   "manual": true,
+   "line": "time-set 2026 12 4 7 5 9 manual"
+  }
+ ],
+ "setting": [
+  {
+   "key": "manual_brightness",
+   "value": 80,
+   "line": "settings-set manual_brightness 80"
+  },
+  {
+   "key": "auto_dim",
+   "value": false,
+   "line": "settings-set auto_dim false"
+  },
+  {
+   "key": "weather_city",
+   "value": "Graz",
+   "line": "settings-set weather_city \"Graz\""
+  },
+  {
+   "key": "epd_screen",
+   "value": "trains",
+   "line": "settings-set epd_screen \"trains\""
+  }
+ ],
+ "plain": [
+  {
+   "in": "Stra\u00dfgang Hbf",
+   "limit": 24,
+   "out": "Strassgang Hbf"
+  },
+  {
+   "in": "\u00dcbergang \"quoted\" \\ back",
+   "limit": 24,
+   "out": "Uebergang quoted  back"
+  },
+  {
+   "in": "Z\u00fcrich \u00e9 \u00e8 \u00f4",
+   "limit": 24,
+   "out": "Zuerich e e o"
+  },
+  {
+   "in": "plain",
+   "limit": 24,
+   "out": "plain"
+  },
+  {
+   "in": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "limit": 24,
+   "out": "xxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+ ],
+ "idn": {
+  "name": "UhrRing",
+  "chip": "ESP32-C3",
+  "fw": "0.2.1",
+  "id": "abcdef",
+  "display": "epd"
+ },
+ "tokens": [
+  {
+   "in": "0123-4567-89AB",
+   "out": "0123-4567-89ab"
+  },
+  {
+   "in": " 0123456789ab ",
+   "out": "0123-4567-89ab"
+  },
+  {
+   "in": "0123-4567-89ab",
+   "out": "0123-4567-89ab"
+  },
+  {
+   "in": "  ",
+   "out": ""
+  },
+  {
+   "in": "not a token",
+   "error": true
+  },
+  {
+   "in": "0123-4567-89a",
+   "error": true
+  }
+ ]
+}

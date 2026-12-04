@@ -1,0 +1,45 @@
+# UhrRing mobile
+
+A phone app (Android first, iOS next) for the UhrRing clock. React Native with Expo, TypeScript.
+The clock side is in the `uhrring-firmware` repository, the PC app and the protocol documents are in `UhrRing`
+(`docs/usb-protocol.md`).
+
+## Status (phase 1)
+
+- `src/clock/protocol.ts`: the clock's text protocol, a port of `uhrring/protocol.py`.
+- `src/clock/tcp.ts`: the network link (TCP port 8265, `auth <token>`), and `watch.ts`: the commands as methods.
+- `src/ClockApp.tsx`: connect (address and token), status, automatic dimming and manual brightness.
+- Tests (`npm test`) run the protocol and the link against a fake clock on a real local socket. `tests/vectors.json` holds what
+  the Python library produces for the same inputs; regenerate it with `tools/make_vectors.py` when the protocol changes, so
+  the two implementations cannot drift apart.
+
+Not done yet: Bluetooth link, discovery (mDNS), the other screens, background work, the iOS build.
+
+## Plan
+
+1. Phone screens, in this order: Clock (time, timezone), Screens catalog, Preview and themes, Office hours, Firmware,
+   Weather (fetched in the app), Trains (HAFAS client in TypeScript). The Wi-Fi network list needs USB, so it stays on the PC.
+2. A Bluetooth link (`react-native-ble-plx`) for places without Wi-Fi, and mDNS discovery of `_uhrring._tcp`.
+3. Android: a foreground service for time sync, weather and the train board.
+4. iOS: a GitHub Actions macOS job builds an unsigned `.ipa`; sign and install it from Windows with Sideloadly or AltStore
+   (free Apple ID, valid 7 days). iOS suspends apps, so background pushing is not possible there: the PC or Home Assistant
+   stays the always-on host.
+
+## Limits to know
+
+- The clock serves **one network connection at a time and the newest wins**: while the app is connected, Home Assistant and
+  the desktop app are pushed out.
+- `react-native-tcp-socket` and `expo-secure-store` are native modules: Expo Go cannot run the app, it needs a development
+  build (`npx expo run:android`, or `eas build --profile development`).
+- `expo-doctor` reports that `react-native-tcp-socket` is untested on the New Architecture. Verify on a device before building
+  more on it; the fallback is a small native module of our own.
+
+## Develop
+
+Node.js 20 or newer. On this PC a portable Node is in `C:\VENV\node\node-v26.14.0-win-x64` (put it on `PATH`; PowerShell
+blocks the `.ps1` shims, so call `npm.cmd` and `npx.cmd`).
+
+    npm install
+    npm test            protocol and link tests
+    npm run typecheck
+    npx expo-doctor
