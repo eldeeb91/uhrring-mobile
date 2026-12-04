@@ -38,3 +38,20 @@ export async function loadBoardPrefs<T extends object>(): Promise<Partial<T> | n
 export async function saveBoardPrefs(prefs: object): Promise<void> {
   await SecureStore.setItemAsync(BOARD_KEY, JSON.stringify(prefs));
 }
+
+const WEATHER_KEY = "uhrring.weather";
+
+/** What the Weather screen keeps (the city and whether the app pushes the weather by itself). */
+export async function loadWeatherPrefs<T extends object>(): Promise<Partial<T> | null> {
+  try {
+    const text = await SecureStore.getItemAsync(WEATHER_KEY);
+    const data = text ? JSON.parse(text) : null;
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveWeatherPrefs(prefs: object): Promise<void> {
+  await SecureStore.setItemAsync(WEATHER_KEY, JSON.stringify(prefs));
+}
