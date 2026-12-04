@@ -8,7 +8,11 @@ export async function loadConfig(): Promise<ClockConfig | null> {
   try {
     const text = await SecureStore.getItemAsync(KEY);
     const data = text ? JSON.parse(text) : null;
-    return data?.host && data?.token ? { host: String(data.host), token: String(data.token) } : null;
+    if (!data?.token) return null;
+    if (data.via === "ble" && data.deviceId) {
+      return { via: "ble", host: "", token: String(data.token), deviceId: String(data.deviceId), deviceName: String(data.deviceName ?? "") };
+    }
+    return data.host ? { via: "wifi", host: String(data.host), token: String(data.token) } : null;
   } catch {
     return null;
   }
@@ -16,4 +20,21 @@ export async function loadConfig(): Promise<ClockConfig | null> {
 
 export async function saveConfig(config: ClockConfig): Promise<void> {
   await SecureStore.setItemAsync(KEY, JSON.stringify(config));
+}
+
+const BOARD_KEY = "uhrring.board";
+
+/** What the Trains screen keeps (the station, its filters, and whether the board is switched on). */
+export async function loadBoardPrefs<T extends object>(): Promise<Partial<T> | null> {
+  try {
+    const text = await SecureStore.getItemAsync(BOARD_KEY);
+    const data = text ? JSON.parse(text) : null;
+    return data && typeof data === "object" ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveBoardPrefs(prefs: object): Promise<void> {
+  await SecureStore.setItemAsync(BOARD_KEY, JSON.stringify(prefs));
 }

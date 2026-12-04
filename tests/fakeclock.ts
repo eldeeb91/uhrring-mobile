@@ -57,7 +57,8 @@ export class FakeNetworkClock {
     });
   }
 
-  private handle(line: string): string | null {
+  /** The reply line to a command line (null: none). Used by the Bluetooth fake as well. */
+  handle(line: string): string | null {
     const [name, ...rest] = line.split(" ");
     const args = rest.join(" ");
     switch (name) {

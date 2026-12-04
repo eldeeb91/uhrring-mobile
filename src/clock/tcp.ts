@@ -19,6 +19,18 @@ export type Connector = (host: string, port: number, timeoutMs: number) => Promi
 const AUTH_MS = 6000;
 const decoder = new TextDecoder("utf-8");
 
+/** Sends `auth <token>` and checks the answer; the first line of every network or Bluetooth connection. */
+export async function authenticate(link: ClockLink, token: string, waitMs = AUTH_MS): Promise<void> {
+  await link.writeLine("auth " + token.trim());
+  const reply = await link.readLine(waitMs);
+  if (reply === REPLY_PREFIX + "OK") return;
+  if (reply === null) throw new LinkError("the clock did not answer the token");
+  if (reply.includes("ERR")) {
+    throw new AuthRefused("the clock refused the token (after a few wrong ones it locks out for a while)");
+  }
+  throw new LinkError("that is not the clock's network port");
+}
+
 /**
  * The clock over its network connection (TCP port 8265): the same lines as over USB after `auth <token>`.
  * The clock accepts ONE network client at a time and the newest wins, so Home Assistant and this app push each other out.
@@ -65,14 +77,7 @@ export class TcpLink implements ClockLink {
   }
 
   private async authenticate(token: string): Promise<void> {
-    await this.writeLine("auth " + token.trim());
-    const reply = await this.readLine(AUTH_MS);
-    if (reply === REPLY_PREFIX + "OK") return;
-    if (reply === null) throw new LinkError("the clock did not answer the token");
-    if (reply.includes("ERR")) {
-      throw new AuthRefused("the clock refused the token (after a few wrong ones it locks out for a while)");
-    }
-    throw new LinkError("that is not the clock's network port");
+    await authenticate(this, token);
   }
 
   async writeLine(line: string): Promise<void> {

@@ -1,4 +1,6 @@
-import { ClockConfig, checkConfig } from "./config";
+import { BleLink, BleOpener } from "./ble";
+import { ClockConfig, checkBleConfig, checkConfig } from "./config";
+import { ClockLink } from "./link";
 import { IdnInfo } from "./protocol";
 import { AuthRefused, Connector, TcpLink } from "./tcp";
 import { Watch } from "./watch";
@@ -36,6 +38,7 @@ export class ClockSession {
     private connector: Connector,
     private pollMs = 5000,
     private retryMs = 15000, // after a loss: another client such as Home Assistant may have taken the clock, do not fight it
+    private bluetooth: BleOpener | null = null,
   ) {}
 
   getState = (): SessionState => this.state;
@@ -78,6 +81,16 @@ export class ClockSession {
     }, ms);
   }
 
+  private openLink(config: ClockConfig): Promise<ClockLink> {
+    if (config.via === "ble") {
+      if (!this.bluetooth) throw new Error("Bluetooth is not available in this build");
+      const { deviceId, token } = checkBleConfig(config.deviceId ?? "", config.deviceName ?? "", config.token);
+      return BleLink.connect(this.bluetooth, deviceId!, token);
+    }
+    const { host, token } = checkConfig(config.host, config.token);
+    return TcpLink.connect(this.connector, host, token);
+  }
+
   /** One round: connect when needed, read the status. Safe to call at any time. */
   refresh(): Promise<void> {
     this.running ??= this.round().finally(() => {
@@ -92,8 +105,8 @@ export class ClockSession {
     let next = this.pollMs;
     try {
       if (!this.watch) {
-        const { host, token } = checkConfig(this.config.host, this.config.token);
-        const watch = new Watch(await TcpLink.connect(this.connector, host, token));
+        const link = await this.openLink(this.config);
+        const watch = new Watch(link);
         if (generation !== this.generation) return watch.close();
         this.watch = watch;
         const [info, settings] = [await watch.idn(), await watch.settings()];
