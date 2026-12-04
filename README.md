@@ -29,8 +29,10 @@ Not done yet: Bluetooth link, discovery (mDNS), the other screens, background wo
 
 - The clock serves **one network connection at a time and the newest wins**: while the app is connected, Home Assistant and
   the desktop app are pushed out.
-- `react-native-tcp-socket` and `expo-secure-store` are native modules: Expo Go cannot run the app, it needs a development
-  build (`npx expo run:android`, or `eas build --profile development`).
+- `react-native-tcp-socket` and `expo-secure-store` are native modules: Expo Go cannot run the app, it needs a real build.
+  This PC has no Android toolchain and little disk space, so the APK is built in the cloud by `.github/workflows/android.yml`
+  (GitHub Actions: push to a GitHub repository, then download the APK from the run's Artifacts and install it on the phone).
+  `.github/workflows/ios.yml` builds an unsigned iOS app the same way (untested).
 - `expo-doctor` reports that `react-native-tcp-socket` is untested on the New Architecture. Verify on a device before building
   more on it; the fallback is a small native module of our own.
 
