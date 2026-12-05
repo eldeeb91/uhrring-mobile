@@ -106,8 +106,9 @@ export default function Connect() {
       </View>
       {via === "wifi" ? (
         <Note>
-          The clock's address is shown in the PC app's Status tab (and in your router). The phone must be on the same Wi-Fi as the clock.
-          Several clocks over Wi-Fi work at the same time.
+          The clock's address (like 10.10.0.203, shown in the PC app's Status tab and in your router) or its name (like
+          ringuhr-02825c.local). The phone must be on the same Wi-Fi as the clock. Several clocks work at the same time; add each clock
+          only once, a second entry for the same clock is stopped.
         </Note>
       ) : (
         <Note>
