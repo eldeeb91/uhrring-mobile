@@ -4,7 +4,7 @@ import { ClockHub } from "../src/clock/hub";
 import { networkHost } from "../src/clock/config";
 import { ClockSession } from "../src/clock/session";
 import { Connector } from "../src/clock/tcp";
-import { EMPTY_BOOK, bookOfLegacy, checkName, defaultName, describeVia, parseBook, removeEntry, saveEntry, selectEntry } from "../src/clocks";
+import { EMPTY_BOOK, bookOfLegacy, checkName, defaultName, describeVia, parseBook, removeEntry, saveEntry, selectEntry, setPaused } from "../src/clocks";
 import { FakeNetworkClock } from "./fakeclock";
 
 const wifi = (host: string, token = "0123-4567-89ab") => ({ via: "wifi" as const, host, token });
@@ -157,6 +157,31 @@ describe("ClockHub and the connections of several clocks", () => {
     hub.apply(removeEntry(book, "1")); // the first entry goes: the other one takes the clock
     await until(() => hub.getStates()["2"]?.phase === "connected");
     expect(hub.getStates()["2"]?.duplicateOf).toBeNull();
+  });
+
+  it("does not connect a paused clock until it is resumed, and leaves the others alone", async () => {
+    let book = saveEntry(EMPTY_BOOK, { id: "1", name: "One", config: wifi("clock-one", "1111-1111-1111") });
+    book = saveEntry(book, { id: "2", name: "Two", config: wifi("clock-two", "2222-2222-2222") });
+    hub.apply(setPaused(book, "2", true));
+    await until(() => hub.getStates()["1"]?.phase === "connected");
+    expect(hub.getStates()["2"]).toMatchObject({ phase: "unconfigured", paused: true });
+    hub.resumeAll(); // coming back to the front must not wake a paused clock
+    await new Promise((r) => setTimeout(r, 300));
+    expect(two.connections).toBe(0);
+
+    hub.apply(setPaused(book, "2", false));
+    await until(() => hub.getStates()["2"]?.phase === "connected");
+    expect(hub.getStates()["2"]?.paused).toBe(false);
+
+    hub.apply(setPaused(book, "1", true)); // pausing drops an open connection
+    await until(() => hub.getStates()["1"]?.paused === true);
+    expect(hub.getStates()["1"]?.phase).toBe("unconfigured");
+  });
+
+  it("remembers a pause when the entry is saved again or read back", () => {
+    const book = setPaused(saveEntry(EMPTY_BOOK, { id: "a", name: "Office", config: wifi("10.0.0.1") }), "a", true);
+    expect(saveEntry(book, { id: "a", name: "Office 2", config: wifi("10.0.0.1") }).clocks[0].paused).toBe(true);
+    expect(parseBook(JSON.stringify(book)).clocks[0].paused).toBe(true);
   });
 
   it("connects afresh on resume, but not with a token the clock refused", async () => {

@@ -18,9 +18,11 @@ export interface SessionState {
   refused: boolean;
   /** Set when this entry is the same clock as another one (named here): it is not connected, to leave the clock to the other. */
   duplicateOf: string | null;
+  /** The user paused this clock: no connection is made and nothing is pushed until it is resumed. */
+  paused: boolean;
 }
 
-const EMPTY: SessionState = { phase: "unconfigured", info: null, status: null, settings: null, error: null, refused: false, duplicateOf: null };
+const EMPTY: SessionState = { phase: "unconfigured", info: null, status: null, settings: null, error: null, refused: false, duplicateOf: null, paused: false };
 
 export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -93,12 +95,19 @@ export class ClockSession {
     });
   }
 
+  /** Disconnects and stays quiet (the configuration is kept) until `configure` is called again. */
+  pause(config: ClockConfig): void {
+    this.stop();
+    this.config = config;
+    this.set({ ...EMPTY, paused: true });
+  }
+
   /**
    * The app is in front again. A phone suspends the app and its sockets, so the connection may be dead (or the wait before the
-   * next try long over): connect afresh now. A refused token is left alone, as always.
+   * next try long over): connect afresh now. A refused token or a paused clock is left alone.
    */
   resume(): void {
-    if (!this.config || this.state.refused) return;
+    if (!this.config || this.state.refused || this.state.paused) return;
     this.stop();
     this.schedule(0);
   }

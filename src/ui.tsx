@@ -66,7 +66,7 @@ export function NotConnected() {
     <Card>
       {state.phase === "connecting" && <ActivityIndicator />}
       <Text style={state.phase === "error" ? styles.error : styles.noteText}>
-        {state.phase === "unconfigured" ? "No clock chosen: pick one in the Clocks tab (or add one there)." : state.error ?? "Connecting..."}
+        {state.paused ? "This clock is paused: resume it in the Clocks tab to connect." : state.phase === "unconfigured" ? "No clock chosen: pick one in the Clocks tab (or add one there)." : state.error ?? "Connecting..."}
       </Text>
     </Card>
   );

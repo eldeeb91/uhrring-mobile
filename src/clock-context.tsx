@@ -5,7 +5,7 @@ import { bleOpener } from "./clock/ble-native";
 import { ClockConfig } from "./clock/config";
 import { ClockHub, States } from "./clock/hub";
 import { ClockSession, SessionState } from "./clock/session";
-import { ClockBook, ClockEntry, EMPTY_BOOK, newId, removeEntry, saveEntry, selectEntry } from "./clocks";
+import { ClockBook, ClockEntry, EMPTY_BOOK, newId, removeEntry, saveEntry, selectEntry, setPaused } from "./clocks";
 import { loadBook, migrateGlobalPrefs, removeClockPrefs, saveBook } from "./storage";
 import { AutoPush } from "./auto/AutoPush";
 
@@ -30,6 +30,8 @@ interface ClocksApi {
   /** Adds a clock (no `id`) or changes one; connects it at once. Returns its id. Throws Error with a message fit to show. */
   save(clock: { id?: string; name: string; config: ClockConfig }): string;
   remove(id: string): void;
+  /** Stops a clock from connecting (and from receiving pushes), or lets it connect again. Remembered. */
+  setPaused(id: string, paused: boolean): void;
   /** What the Connect screen is editing: a clock's id, "new" for a clock to add, or null. */
   editing: string | null;
   edit(id: string | "new" | null): void;
@@ -98,6 +100,7 @@ export function ClockProvider({ children }: { children: ReactNode }) {
         commit(removeEntry(bookRef.current, id));
         void removeClockPrefs(id).catch(() => undefined);
       },
+      setPaused: (id, paused) => commit(setPaused(bookRef.current, id, paused)),
       editing,
       edit: setEditing,
     }),

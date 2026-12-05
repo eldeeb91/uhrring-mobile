@@ -76,16 +76,17 @@ export class ClockHub {
       }
     }
     for (const entry of book.clocks) {
-      const config = JSON.stringify(entry.config);
+      const config = JSON.stringify([entry.config, Boolean(entry.paused)]);
       const held = this.sessions.get(entry.id);
       if (held && held.config === config) continue;
+      const start = (session: ClockSession) => (entry.paused ? session.pause(entry.config) : session.configure(entry.config));
       if (held) {
         held.config = config;
-        held.session.configure(entry.config);
+        start(held.session);
       } else {
         const session = this.make();
         this.sessions.set(entry.id, { session, config, unsubscribe: session.subscribe(() => this.changed()) });
-        session.configure(entry.config);
+        start(session);
       }
     }
     this.changed();

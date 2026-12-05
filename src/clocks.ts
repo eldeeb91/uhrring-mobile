@@ -5,6 +5,8 @@ export interface ClockEntry {
   id: string;
   name: string;
   config: ClockConfig;
+  /** The user stopped this clock from connecting (and from receiving pushes). */
+  paused?: boolean;
 }
 
 /** All clocks, and the one whose screens are open. */
@@ -50,13 +52,17 @@ export function saveEntry(book: ClockBook, entry: ClockEntry): ClockBook {
   if (!known && book.clocks.length >= MAX_CLOCKS) throw new Error(`at most ${MAX_CLOCKS} clocks`);
   const twin = book.clocks.find((c) => c.id !== entry.id && sameWay(c.config, entry.config));
   if (twin) throw new Error(`this is already the clock "${twin.name}"`);
-  const clocks = known ? book.clocks.map((c) => (c.id === entry.id ? entry : c)) : [...book.clocks, entry];
+  const clocks = known ? book.clocks.map((c) => (c.id === entry.id ? { ...entry, paused: entry.paused ?? c.paused } : c)) : [...book.clocks, entry];
   return { clocks, selected: book.selected ?? entry.id };
 }
 
 export function removeEntry(book: ClockBook, id: string): ClockBook {
   const clocks = book.clocks.filter((c) => c.id !== id);
   return { clocks, selected: book.selected === id ? null : book.selected };
+}
+
+export function setPaused(book: ClockBook, id: string, paused: boolean): ClockBook {
+  return { ...book, clocks: book.clocks.map((c) => (c.id === id ? { ...c, paused } : c)) };
 }
 
 export function selectEntry(book: ClockBook, id: string | null): ClockBook {
@@ -88,7 +94,7 @@ export function parseBook(text: string | null): ClockBook {
   for (const raw of Array.isArray(data?.clocks) ? data.clocks : []) {
     const config = asConfig(raw?.config);
     if (!config || typeof raw.id !== "string" || !raw.id || clocks.some((c) => c.id === raw.id)) continue;
-    clocks.push({ id: raw.id, name: typeof raw.name === "string" && raw.name ? raw.name : defaultName(config, clocks.map((c) => c.name)), config });
+    clocks.push({ id: raw.id, name: typeof raw.name === "string" && raw.name ? raw.name : defaultName(config, clocks.map((c) => c.name)), config, ...(raw.paused === true ? { paused: true } : {}) });
   }
   const selected = typeof data?.selected === "string" && clocks.some((c) => c.id === data.selected) ? data.selected : null;
   return { clocks, selected: selected ?? (clocks.length === 1 ? clocks[0].id : null) };

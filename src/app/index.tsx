@@ -16,7 +16,7 @@ export function statusOf(state: SessionState | undefined): { text: string; color
     case "error":
       return { text: state.duplicateOf ? "Same clock as another entry" : state.refused ? "Token refused" : "Disconnected", color: state.duplicateOf ? "#b26a00" : colors.error };
     default:
-      return { text: "Not connected", color: colors.muted };
+      return state?.paused ? { text: "Paused: not connecting", color: colors.muted } : { text: "Not connected", color: colors.muted };
   }
 }
 
@@ -58,6 +58,7 @@ export default function Clocks() {
               {state?.phase === "error" && state.error && <Text style={{ color: colors.muted, fontSize: 12 }}>{state.error}</Text>}
               <View style={styles.line}>
                 <Button title="Open" onPress={() => open(entry.id)} />
+                <Button title={entry.paused ? "Resume" : "Pause"} kind="plain" onPress={() => clocks.setPaused(entry.id, !entry.paused)} />
                 <Button title="Edit" kind="plain" onPress={() => edit(entry.id)} />
               </View>
             </Card>
