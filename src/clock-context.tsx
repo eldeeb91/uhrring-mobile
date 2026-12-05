@@ -27,8 +27,8 @@ interface ClocksApi {
   selectedId: string | null;
   sessionOf(id: string): ClockSession | undefined;
   select(id: string | null): void;
-  /** Adds a clock (no `id`) or changes one; connects it at once. Returns its id. Throws Error with a message fit to show. */
-  save(clock: { id?: string; name: string; config: ClockConfig }): string;
+  /** Adds a clock (no `id`) or changes one. `paused` true: kept without connecting; false: connects at once; absent: unchanged. Returns its id. Throws Error with a message fit to show. */
+  save(clock: { id?: string; name: string; config: ClockConfig; paused?: boolean }): string;
   remove(id: string): void;
   /** Stops a clock from connecting (and from receiving pushes), or lets it connect again. Remembered. */
   setPaused(id: string, paused: boolean): void;
@@ -91,9 +91,9 @@ export function ClockProvider({ children }: { children: ReactNode }) {
       selectedId: book.selected,
       sessionOf: (id) => hub.sessionOf(id),
       select: (id) => commit(selectEntry(bookRef.current, id)),
-      save: ({ id, name, config }) => {
+      save: ({ id, name, config, paused }) => {
         const entryId = id ?? newId();
-        commit(saveEntry(bookRef.current, { id: entryId, name, config }));
+        commit(saveEntry(bookRef.current, { id: entryId, name, config, paused }));
         return entryId;
       },
       remove: (id) => {

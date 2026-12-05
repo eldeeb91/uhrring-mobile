@@ -1,6 +1,6 @@
 {
   "name": "uhrring-mobile",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "main": "expo-router/entry",
   "dependencies": {
     "expo": "~58.1.1",

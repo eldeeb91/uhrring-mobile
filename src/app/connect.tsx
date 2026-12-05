@@ -18,7 +18,7 @@ export default function Connect() {
   const [via, setVia] = useState<Via>("wifi");
   const [host, setHost] = useState("");
   const [token, setToken] = useState("");
-  const [showToken, setShowToken] = useState(false);
+  const [showToken, setShowToken] = useState(true);
   const [device, setDevice] = useState<{ id: string; name: string } | null>(null);
   const [found, setFound] = useState<FoundClock[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -31,6 +31,7 @@ export default function Connect() {
     setVia(c?.via === "ble" ? "ble" : "wifi");
     setHost(c?.host ?? "");
     setToken(c?.token ?? "");
+    setShowToken(!existing); // a new token is typed in the clear (so a typo is seen); a saved one stays hidden until asked for
     setDevice(c?.deviceId ? { id: c.deviceId, name: c.deviceName || "UhrRing" } : null);
     setFound([]);
     setProblem(null);
@@ -42,7 +43,7 @@ export default function Connect() {
     router.navigate("/");
   };
 
-  const save = () => {
+  const save = (connect: boolean) => {
     try {
       setProblem(null);
       // Both ways are remembered, so switching between them does not lose what was typed or picked for the other.
@@ -54,7 +55,10 @@ export default function Connect() {
       config.deviceName = config.deviceName ?? device?.name;
       const others = clocks.entries.filter((c) => c.id !== existing?.id).map((c) => c.name);
       const chosen = name.trim() ? checkName(name, others) : defaultName(config, others);
-      clocks.save({ id: existing?.id, name: chosen, config });
+      // "Save" does not connect: a clock whose connection details changed (or a new one) is kept paused; changing only the name
+      // leaves a running clock running. "and connect" lets it connect.
+      const changed = !existing || JSON.stringify(existing.config) !== JSON.stringify(config);
+      clocks.save({ id: existing?.id, name: chosen, config, paused: connect ? false : changed ? true : undefined });
       done();
     } catch (e) {
       setProblem(messageOf(e));
@@ -136,7 +140,8 @@ export default function Connect() {
         <TextInput style={styles.input} placeholder="Token, e.g. 0123-4567-89ab" autoCapitalize="none" autoCorrect={false} secureTextEntry={!showToken} value={token} onChangeText={setToken} />
         <Button title={showToken ? "Hide token" : "Show token"} kind="plain" onPress={() => setShowToken(!showToken)} />
         {problem && <Text style={{ color: colors.error }}>{problem}</Text>}
-        <Button title={existing ? "Save and reconnect" : "Add and connect"} onPress={save} />
+        <Button title={existing ? "Save and reconnect" : "Add and connect"} onPress={() => save(true)} />
+        <Button title={existing ? "Save without connecting" : "Add without connecting"} kind="plain" onPress={() => save(false)} />
         {existing && <Button title="Remove this clock" kind="plain" onPress={remove} />}
       </Card>
       <Note>The token is in the PC app's Home Assistant tab, or over USB with `python -m uhrring token`. It is kept in the phone's secure storage.</Note>
