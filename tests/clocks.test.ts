@@ -1,6 +1,7 @@
 import net from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClockHub } from "../src/clock/hub";
+import { networkHost } from "../src/clock/config";
 import { ClockSession } from "../src/clock/session";
 import { Connector } from "../src/clock/tcp";
 import { EMPTY_BOOK, bookOfLegacy, checkName, defaultName, describeVia, parseBook, removeEntry, saveEntry, selectEntry } from "../src/clocks";
@@ -10,6 +11,13 @@ const wifi = (host: string, token = "0123-4567-89ab") => ({ via: "wifi" as const
 const ble = (deviceId: string, deviceName = "RingUhr-1") => ({ via: "ble" as const, host: "", token: "0123-4567-89ab", deviceId, deviceName });
 
 describe("the list of clocks", () => {
+  it("looks up a bare name on the local network", () => {
+    expect(networkHost("ringuhr-02825c")).toBe("ringuhr-02825c.local");
+    expect(networkHost("ringuhr-02825c.local")).toBe("ringuhr-02825c.local");
+    expect(networkHost("10.10.0.203")).toBe("10.10.0.203");
+    expect(networkHost("clock.example.com")).toBe("clock.example.com");
+  });
+
   it("adds, replaces, selects and removes", () => {
     let book = saveEntry(EMPTY_BOOK, { id: "a", name: "Office", config: wifi("10.0.0.1") });
     expect(book.selected).toBe("a"); // the first clock is selected by itself
@@ -67,7 +75,7 @@ describe("the list of clocks", () => {
 
 const nodeConnector = (clocks: Record<string, FakeNetworkClock>): Connector => (host, _port, timeoutMs) =>
   new Promise((resolve, reject) => {
-    const target = clocks[host];
+    const target = clocks[host.replace(/\.local$/, "")];
     if (!target) return reject(new Error("no route"));
     const socket = net.createConnection({ host: "127.0.0.1", port: target.port });
     socket.setTimeout(timeoutMs, () => {
@@ -130,6 +138,25 @@ describe("ClockHub and the connections of several clocks", () => {
     expect(hub.sessionOf("1")).toBe(first); // an unchanged clock keeps its session and connection
     expect(Object.keys(hub.getStates())).toEqual(["1"]);
     two = await new FakeNetworkClock("2222-2222-2222").start(); // for afterEach
+  });
+
+  it("does not let two entries for the same clock fight over it", async () => {
+    const connector = nodeConnector({ "by-name": one, "by-address": one });
+    hub = new ClockHub(() => new ClockSession(connector, 50, 100));
+    let book = saveEntry(EMPTY_BOOK, { id: "1", name: "By name", config: wifi("by-name", "1111-1111-1111") });
+    book = saveEntry(book, { id: "2", name: "By address", config: wifi("by-address", "1111-1111-1111") });
+    hub.apply(book);
+    await until(() => hub.getStates()["2"]?.duplicateOf === "By name");
+    await until(() => hub.getStates()["1"]?.phase === "connected");
+    const connections = one.connections;
+    await new Promise((r) => setTimeout(r, 500));
+    expect(one.connections).toBe(connections); // nobody connects again and again
+    expect(hub.getStates()["1"]?.phase).toBe("connected");
+    expect(hub.getStates()["2"]?.error).toMatch(/same clock as "By name"/);
+
+    hub.apply(removeEntry(book, "1")); // the first entry goes: the other one takes the clock
+    await until(() => hub.getStates()["2"]?.phase === "connected");
+    expect(hub.getStates()["2"]?.duplicateOf).toBeNull();
   });
 
   it("connects afresh on resume, but not with a token the clock refused", async () => {

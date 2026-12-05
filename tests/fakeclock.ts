@@ -106,7 +106,7 @@ export class FakeNetworkClock {
         return "@ OK ota-ready 2048 3072";
       }
       case "idn":
-        return "@ IDN UhrRing,ESP32-C3,fw=0.2.1,id=ABCDEF,display=epd";
+        return `@ IDN UhrRing,ESP32-C3,fw=0.2.1,id=${this.token.replace(/-/g, "").toUpperCase()},display=epd`;
       case "status":
         return "@ STATUS " + JSON.stringify({ time: this.time, time_source: this.timeSource, brightness: 0.5, wifi: { ip: "10.10.0.203" } });
       case "settings-get":

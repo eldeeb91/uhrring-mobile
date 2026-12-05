@@ -14,7 +14,7 @@ export function statusOf(state: SessionState | undefined): { text: string; color
     case "connecting":
       return { text: "Connecting...", color: "#b26a00" };
     case "error":
-      return { text: state.refused ? "Token refused" : "Disconnected", color: colors.error };
+      return { text: state.duplicateOf ? "Same clock as another entry" : state.refused ? "Token refused" : "Disconnected", color: state.duplicateOf ? "#b26a00" : colors.error };
     default:
       return { text: "Not connected", color: colors.muted };
   }

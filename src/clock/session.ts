@@ -1,5 +1,5 @@
 import { BleLink, BleOpener } from "./ble";
-import { ClockConfig, checkBleConfig, checkConfig } from "./config";
+import { ClockConfig, checkBleConfig, checkConfig, networkHost } from "./config";
 import { ClockLink } from "./link";
 import { IdnInfo } from "./protocol";
 import { needsTime } from "./timesync";
@@ -16,9 +16,11 @@ export interface SessionState {
   error: string | null;
   /** The token was refused: nothing is retried until the configuration changes. */
   refused: boolean;
+  /** Set when this entry is the same clock as another one (named here): it is not connected, to leave the clock to the other. */
+  duplicateOf: string | null;
 }
 
-const EMPTY: SessionState = { phase: "unconfigured", info: null, status: null, settings: null, error: null, refused: false };
+const EMPTY: SessionState = { phase: "unconfigured", info: null, status: null, settings: null, error: null, refused: false, duplicateOf: null };
 
 export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -77,6 +79,21 @@ export class ClockSession {
   }
 
   /**
+   * This clock is already open under another entry (a clock takes one network connection at a time, the newest wins): stop here
+   * instead of the two fighting over it. Changing the entry connects it again.
+   */
+  block(ownerName: string): void {
+    this.stop();
+    this.set({
+      phase: "error",
+      status: null,
+      error: `This is the same clock as "${ownerName}". A clock takes one Wi-Fi connection at a time: remove one of the two.`,
+      refused: true,
+      duplicateOf: ownerName,
+    });
+  }
+
+  /**
    * The app is in front again. A phone suspends the app and its sockets, so the connection may be dead (or the wait before the
    * next try long over): connect afresh now. A refused token is left alone, as always.
    */
@@ -101,7 +118,7 @@ export class ClockSession {
       return BleLink.connect(this.bluetooth, deviceId!, token);
     }
     const { host, token } = checkConfig(config.host, config.token);
-    return TcpLink.connect(this.connector, host, token);
+    return TcpLink.connect(this.connector, networkHost(host), token);
   }
 
   /** One round: connect when needed, read the status. Safe to call at any time. */

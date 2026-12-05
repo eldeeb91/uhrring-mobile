@@ -19,6 +19,11 @@ export function checkBleConfig(deviceId: string, deviceName: string, token: stri
   return { via: "ble", host: "", token: cleanToken, deviceId: deviceId.trim(), deviceName: deviceName.trim() };
 }
 
+/** A bare name such as "ringuhr-02825c" is looked up as "ringuhr-02825c.local" (the clock's name on the local network). */
+export function networkHost(host: string): string {
+  return /^[A-Za-z][A-Za-z0-9-]*$/.test(host) ? `${host}.local` : host;
+}
+
 /** Throws Error with a message fit to show when the address or token cannot be right. */
 export function checkConfig(host: string, token: string): ClockConfig {
   const cleanHost = host.trim();
